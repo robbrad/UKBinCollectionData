@@ -1126,7 +1126,7 @@
         "LAD24CD": "E07000165",
         "skip_get_url": true,
         "uprn": "100050414307",
-        "url": "https://secure.harrogate.gov.uk/inmyarea",
+        "url": "https://www.northyorks.gov.uk/bin-calendar/lookup",
         "wiki_name": "Harrogate",
         "wiki_note": "Pass the UPRN, which can be found at [this site](https://secure.harrogate.gov.uk/inmyarea). URL doesn't need to be passed."
     },
