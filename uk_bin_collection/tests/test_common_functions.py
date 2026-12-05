@@ -212,12 +212,14 @@ def test_get_weekday_dates_in_period_bad():
     assert result[6] != "08/04/20232"
 
 
-def test_get_next_occurrence_from_day_month_false():
+def test_get_next_occurrence_from_day_month_false(freezer):
+    freezer.move_to("2023-11-30")
     result = get_next_occurrence_from_day_month(datetime(2023, 12, 1))
     assert result == datetime(2023, 12, 1, 0, 0)
 
 
-def test_get_next_occurrence_from_day_month_true():
+def test_get_next_occurrence_from_day_month_true(freezer):
+    freezer.move_to("2023-11-30")
     result = get_next_occurrence_from_day_month(datetime(2023, 1, 1))
     assert result == pd.Timestamp("2024-01-01 00:00:00")
 
