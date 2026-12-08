@@ -132,9 +132,7 @@ async def async_setup_entry(
         "coordinator"
     ]
 
-    # Wait for the first refresh. This will raise if the update fails.
-    await coordinator.async_config_entry_first_refresh()
-
+    # Entry setup has already fetched the collection dates for both platforms.
     # Create calendar entities only for bin types that have a valid date
     entities = []
     for bin_type, collection_date in coordinator.data.items():
