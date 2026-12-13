@@ -5,6 +5,9 @@ import requests
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+# The council's gateway answers 504 after ~60s when its back end is slow.
+REQUEST_TIMEOUT_SECONDS = 90
+
 
 # import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
@@ -32,7 +35,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "Referer": "https://your.burnley.gov.uk/fillform/?iframe_id=fillform-frame-1&db_id=",
         }
         s = requests.session()
-        r = s.get(SESSION_URL)
+        r = s.get(SESSION_URL, timeout=REQUEST_TIMEOUT_SECONDS)
         r.raise_for_status()
         session_data = r.json()
         sid = session_data["auth-session"]
@@ -59,7 +62,13 @@ class CouncilClass(AbstractGetBinDataClass):
             "sid": sid,
         }
 
-        r = s.post(API_URL, json=data, headers=headers, params=params)
+        r = s.post(
+            API_URL,
+            json=data,
+            headers=headers,
+            params=params,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
         r.raise_for_status()
 
         data = r.json()
