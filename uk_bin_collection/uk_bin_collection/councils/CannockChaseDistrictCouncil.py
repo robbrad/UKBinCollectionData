@@ -3,6 +3,8 @@ from bs4 import BeautifulSoup
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+REQUEST_TIMEOUT_SECONDS = 30
+
 
 # import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
@@ -30,6 +32,7 @@ class CouncilClass(AbstractGetBinDataClass):
                 "Referer": "https://ccdc.opendata.onl/CCDC_WasteCollection",
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
             },
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
 
         # Make a BS4 object

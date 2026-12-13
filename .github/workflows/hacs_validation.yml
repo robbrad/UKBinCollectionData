@@ -9,6 +9,8 @@ on:
 jobs:
   hassfest_validation:
     name: HassFest Validation
+    # Scheduled runs only make sense on the canonical repo; on forks they fail and email the owner.
+    if: github.event_name != 'schedule' || github.repository == 'robbrad/UKBinCollectionData'
     runs-on: "ubuntu-latest"
     steps:
       - uses: "actions/checkout@v7"
@@ -16,6 +18,8 @@ jobs:
   
   hacs:
     name: HACS Action Validation
+    # Scheduled runs only make sense on the canonical repo; on forks they fail and email the owner.
+    if: github.event_name != 'schedule' || github.repository == 'robbrad/UKBinCollectionData'
     runs-on: "ubuntu-latest"
     steps:
       - name: HACS Action

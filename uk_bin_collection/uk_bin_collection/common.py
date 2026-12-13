@@ -63,6 +63,48 @@ def check_paon(paon: str):
     return True
 
 
+def select_unique_address(options, wanted: str, label=lambda option: option):
+    """
+    Pick the one address a user asked for from a council's list, or raise.
+
+    The match is anchored at the start of the address and ends on a word boundary, so
+    "1" matches "1 High Street" and "1, High Street" but not "10 High Street", "1A High
+    Street" or "21 High Street". Never guesses: zero matches and several matches both
+    raise, listing what was found, so the user can give a fuller address.
+        :param options: the council's addresses; any objects, e.g. (uprn, text) pairs
+        :param wanted: house number, name, or the start of the address
+        :param label: how to read an option's address text (default: the option itself)
+        :return: the single matching option
+        :raises ValueError: if wanted is blank, nothing matches, or more than one matches
+    """
+    wanted_text = re.sub(r"\s+", " ", str(wanted or "")).strip()
+    if not wanted_text:
+        raise ValueError("A house number or name is needed to choose an address.")
+
+    def text(option) -> str:
+        return re.sub(r"\s*,\s*|\s+", " ", str(label(option))).strip()
+
+    pattern = re.compile(
+        rf"{re.escape(re.sub(r'\s*,\s*', ' ', wanted_text))}(?!\w)", re.IGNORECASE
+    )
+    unique = []
+    for option in options:
+        if option not in unique:
+            unique.append(option)
+    matches = [option for option in unique if pattern.match(text(option))]
+    if len(matches) == 1:
+        return matches[0]
+    if matches:
+        raise ValueError(
+            f"'{wanted_text}' matches {len(matches)} addresses, so give more of the address: "
+            + "; ".join(str(label(option)) for option in matches[:10])
+        )
+    raise ValueError(
+        f"No address starting with '{wanted_text}' was found. Addresses found: "
+        + "; ".join(str(label(option)) for option in unique[:10])
+    )
+
+
 def check_uprn(uprn: str):
     """
     Checks that the UPRN exists

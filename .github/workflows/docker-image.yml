@@ -29,9 +29,12 @@ jobs:
     # so it races and fails. The release.yml `docker` job (needs: release)
     # builds and pushes the image correctly *after* the PyPI publish, so this
     # bump-commit build is redundant as well as broken — skip it.
+    #
+    # Scheduled runs only make sense on the canonical repo; on forks they fail and email the owner.
     if: >-
-      github.event_name != 'push' ||
-      !startsWith(github.event.head_commit.message, 'bump:')
+      (github.event_name != 'schedule' || github.repository == 'robbrad/UKBinCollectionData') &&
+      (github.event_name != 'push' ||
+      !startsWith(github.event.head_commit.message, 'bump:'))
     steps:
     - uses: actions/checkout@v7
     - name: Publish to Registry

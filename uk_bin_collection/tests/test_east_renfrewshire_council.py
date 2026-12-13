@@ -22,11 +22,11 @@ ADDRESS_PAGE = """
 <input type="hidden" id="BINDAYSV2_PAGE2_FIELD293" name="BINDAYSV2_PAGE2_FIELD293" value="true"/>
 <select id="BINDAYSV2_PAGE2_UPRN" name="BINDAYSV2_PAGE2_UPRN" class="icmlselect">
 <option value="" selected="selected">5 addresses found</option>
-<option value="000131037807" >1 Woodvale Avenue Giffnock G46 6RG </option>
-<option value="000131050775" >1A Woodvale Avenue Giffnock G46 6RG </option>
-<option value="000131040273" >23 Woodvale Avenue Giffnock G46 6RG </option>
-<option value="000131099999" >123 Woodvale Avenue Giffnock G46 6RG </option>
-<option value="000131011111" >Flat 2 Woodvale House Giffnock G46 6RG </option>
+<option value="000131037807" >1 Example Avenue Giffnock G46 0AA </option>
+<option value="000131050775" >1A Example Avenue Giffnock G46 0AA </option>
+<option value="000131040273" >23 Example Avenue Giffnock G46 0AA </option>
+<option value="000131099999" >123 Example Avenue Giffnock G46 0AA </option>
+<option value="000131011111" >Flat 2 Example House Giffnock G46 0AA </option>
 </select>
 <button class="btn" type="submit" name="BINDAYSV2_FORMACTION_NEXT" value="BINDAYSV2_PAGE2_FIELD294">Find</button>
 </form>
@@ -53,7 +53,7 @@ def test_address_options_skip_the_placeholder():
     name, options = parse_address_options(ADDRESS_PAGE)
     assert name == "BINDAYSV2_PAGE2_UPRN"
     assert len(options) == 5
-    assert options[0] == ("1 Woodvale Avenue Giffnock G46 6RG", "000131037807")
+    assert options[0] == ("1 Example Avenue Giffnock G46 0AA", "000131037807")
 
 
 def test_house_number_matches_whole_number_at_start_only():
@@ -73,7 +73,7 @@ def test_no_match_raises():
 def test_ambiguous_match_raises_and_lists_candidates():
     _, options = parse_address_options(ADDRESS_PAGE)
     with pytest.raises(ValueError, match="found 2") as error:
-        select_address(options + [("1 Other Road G46 6RG", "000000000001")], "1", None)
+        select_address(options + [("1 Other Road G46 0AA", "000000000001")], "1", None)
     assert "Other Road" in str(error.value)
 
 
@@ -105,3 +105,16 @@ def test_results_split_multiple_bins_and_sort_by_date():
 def test_missing_results_table_raises():
     with pytest.raises(ValueError, match="results table"):
         parse_results("<html><body>Just a moment...</body></html>")
+
+
+def test_no_addresses_page_gives_a_clear_error():
+    from uk_bin_collection.uk_bin_collection.councils.EastRenfrewshireCouncil import (
+        parse_address_options,
+    )
+
+    html = (
+        "<form action='x/processsubmission'><div class='icmguidance'><p>"
+        "<strong>No addresses found for 'G46 0AA'.</strong></p></div></form>"
+    )
+    with pytest.raises(ValueError, match="address lookup returned nothing"):
+        parse_address_options(html)

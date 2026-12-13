@@ -12,10 +12,10 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from uk_bin_collection.uk_bin_collection.common import check_uprn, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-# Unchanged from the previous implementation - the same AES-256-CBC key and IV
-# are still in use on the new endpoints, in both directions.
-key_hex = "F57E76482EE3DC3336495DEDEEF3962671B054FE353E815145E29C5689F72FEC"
-iv_hex = "2CBF4FC35C69B82362D393A4F0B9971A"
+# AES-256-CBC key and IV, rotated by iTouchVision in Dec 2026 (the old pair
+# F57E7648... now yields undecryptable replies). Taken from the live app bundle.
+key_hex = "4D40685668637B6E4D48472D44705223392F6F7C6D29407D4774577C435E5456"
+iv_hex = "2C4E287B6E2B7571223B4D385D797E44"
 
 BASE_URL = "https://itouchvision.app/portal/itouchvision/gdsv5"
 
@@ -116,6 +116,13 @@ class CouncilClass(AbstractGetBinDataClass):
             },
             timeout=REQUEST_TIMEOUT,
         )
+        if response.status_code == 401:
+            raise ValueError(
+                "Buckinghamshire's form engine rejected the request (401). Since "
+                "Dec 2026 it needs a session token that is only issued after a "
+                "reCAPTCHA 'Continue as a guest' step, which this scraper cannot "
+                "complete."
+            )
         response.raise_for_status()
         return self.decode_response(response.text)
 

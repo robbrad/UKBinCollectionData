@@ -306,6 +306,8 @@ async def test_async_setup_entry_creates_calendar_entities(
 
         await async_setup_entry(hass_instance, mock_config_entry, lambda entities: None)
 
+        mock_coordinator.async_config_entry_first_refresh.assert_not_called()
+
         # Ensure that two calendar entities are created
         assert mock_calendar_cls.call_count == 2
 
@@ -346,26 +348,6 @@ async def test_async_setup_entry_handles_empty_data(hass_instance, mock_config_e
 
         # No calendar entities should be created since there's no data
         mock_calendar_cls.assert_not_called()
-
-
-@pytest.mark.asyncio
-async def test_async_setup_entry_handles_coordinator_failure(
-    hass_instance, mock_config_entry
-):
-    """Test that async_setup_entry raises ConfigEntryNotReady on coordinator failure."""
-    mock_coordinator = MagicMock(spec=DataUpdateCoordinator)
-    mock_coordinator.async_config_entry_first_refresh.side_effect = Exception(
-        "Update failed"
-    )
-    mock_coordinator.name = "Test Council"
-
-    # Patch the hass.data to include the coordinator
-    hass_instance.data[DOMAIN][mock_config_entry.entry_id] = {
-        "coordinator": mock_coordinator,
-    }
-
-    with pytest.raises(Exception, match="Update failed"):
-        await async_setup_entry(hass_instance, mock_config_entry, lambda entities: None)
 
 
 @pytest.mark.asyncio
@@ -430,48 +412,6 @@ async def test_async_setup_entry_creates_no_calendar_entities_on_empty_data(
 
         # No calendar entities should be created
         mock_calendar_cls.assert_not_called()
-
-
-@pytest.mark.asyncio
-async def test_async_setup_entry_with_coordinator_failure(
-    hass_instance, mock_config_entry
-):
-    """Test that async_setup_entry handles coordinator failures gracefully."""
-    mock_coordinator = MagicMock(spec=DataUpdateCoordinator)
-    mock_coordinator.async_config_entry_first_refresh.side_effect = Exception(
-        "Update failed"
-    )
-    mock_coordinator.name = "Test Council"
-
-    # Patch the hass.data to include the coordinator
-    hass_instance.data[DOMAIN][mock_config_entry.entry_id] = {
-        "coordinator": mock_coordinator,
-    }
-
-    with pytest.raises(Exception, match="Update failed"):
-        await async_setup_entry(hass_instance, mock_config_entry, lambda entities: None)
-
-
-@pytest.mark.asyncio
-async def test_async_setup_entry_handles_coordinator_failure(
-    hass_instance, mock_config_entry
-):
-    """Test that async_setup_entry raises an exception when coordinator refresh fails."""
-    mock_coordinator = MagicMock(spec=DataUpdateCoordinator)
-    # Provide an empty data dictionary so that accessing .data does not fail immediately.
-    mock_coordinator.data = {}
-    mock_coordinator.name = "Test Council"
-    # Make the refresh raise an exception.
-    mock_coordinator.async_config_entry_first_refresh = AsyncMock(
-        side_effect=Exception("Update failed")
-    )
-
-    hass_instance.data[DOMAIN][mock_config_entry.entry_id] = {
-        "coordinator": mock_coordinator
-    }
-
-    with pytest.raises(Exception, match="Update failed"):
-        await async_setup_entry(hass_instance, mock_config_entry, lambda entities: None)
 
 
 @pytest.mark.asyncio
@@ -592,7 +532,6 @@ async def test_async_setup_entry_handles_coordinator_partial_data(
         "Garden Waste": date(2024, 4, 27),
     }
     mock_coordinator.name = "Test Council"
-    mock_coordinator.async_config_entry_first_refresh = AsyncMock(return_value=None)
 
     hass_instance.data[DOMAIN][mock_config_entry.entry_id] = {
         "coordinator": mock_coordinator

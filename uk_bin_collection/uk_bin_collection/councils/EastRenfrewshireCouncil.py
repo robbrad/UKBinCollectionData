@@ -38,6 +38,12 @@ def parse_address_options(html: str) -> tuple[str, list[tuple[str, str]]]:
     soup = BeautifulSoup(html, "html.parser")
     select = soup.find("select", id=re.compile("UPRN$"))
     if select is None:
+        message = soup.find(string=re.compile(r"No addresses found"))
+        if message:
+            raise ValueError(
+                f"The council's address lookup returned nothing: {message.strip()} "
+                "Check the postcode; if it is valid the council's lookup is down."
+            )
         raise ValueError("No address list in the page: is the postcode valid?")
     options = [
         (option.get_text(" ", strip=True), option["value"])
@@ -125,8 +131,8 @@ class CouncilClass(AbstractGetBinDataClass):
 
         response = session.post(action, data=fields, timeout=REQUEST_TIMEOUT_SECONDS)
         response.raise_for_status()
-        action, fields, _ = parse_form(response.text)
         select_name, options = parse_address_options(response.text)
+        action, fields, _ = parse_form(response.text)
         fields[select_name] = select_address(options, user_paon, user_uprn)
 
         response = session.post(action, data=fields, timeout=REQUEST_TIMEOUT_SECONDS)

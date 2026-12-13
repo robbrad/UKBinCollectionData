@@ -39,7 +39,7 @@ class CouncilClass(AbstractGetBinDataClass):
         URL = "https://online.belfastcity.gov.uk/find-bin-collection-day/Default.aspx"
 
         # Build initial ASP.NET variables for Postcode Find address
-        response = session.get(URL)
+        response = session.get(URL, timeout=30)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "html.parser")
         form_data = {
@@ -59,7 +59,7 @@ class CouncilClass(AbstractGetBinDataClass):
         }
 
         # Build intermediate ASP.NET variables for uprn Select address
-        response = session.post(URL, data=form_data)
+        response = session.post(URL, data=form_data, timeout=30)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "html.parser")
         form_data = {
@@ -80,26 +80,42 @@ class CouncilClass(AbstractGetBinDataClass):
         }
 
         # Actual http call to get Bins Data
-        response = session.post(URL, data=form_data)
+        response = session.post(URL, data=form_data, timeout=30)
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "html.parser")
 
         # Find Bins table and data
+        bin_data["bins"] = self.parse_bins_grid(soup, user_uprn, user_postcode)
+        return bin_data
+
+    @staticmethod
+    def parse_bins_grid(soup, uprn, postcode) -> list:
+        """Return the bins listed in the results grid.
+
+        Raises ValueError, quoting the council's own message when it reports that
+        no collection information is available for the selected address.
+        """
+        bins = []
         table = soup.find("div", {"id": "binsGrid"})
-        if table:
-            rows = table.find_all("tr")
-            for row in rows:
-                columns = row.find_all("td")
-                if len(columns) >= 4:
-                    collection_type = columns[0].get_text(strip=True)
-                    collection_date_raw = columns[3].get_text(strip=True)
-                    # if the month number is a single digit there are 2 spaces, stripping all spaces to make it consistent
-                    collection_date = datetime.strptime(
-                        collection_date_raw.replace(" ", ""), "%a%b%d%Y"
-                    )
-                    bin_entry = {
+        for row in table.find_all("tr") if table else []:
+            columns = row.find_all("td")
+            if len(columns) >= 4:
+                collection_type = columns[0].get_text(strip=True)
+                collection_date_raw = columns[3].get_text(strip=True)
+                # if the month number is a single digit there are 2 spaces, stripping all spaces to make it consistent
+                collection_date = datetime.strptime(
+                    collection_date_raw.replace(" ", ""), "%a%b%d%Y"
+                )
+                bins.append(
+                    {
                         "type": collection_type,
                         "collectionDate": collection_date.strftime(date_format),
                     }
-                    bin_data["bins"].append(bin_entry)
-        return bin_data
+                )
+        if not bins:
+            message = soup.find("span", {"id": "lblMessage"})
+            detail = message.get_text(" ", strip=True) if message else "no results grid"
+            raise ValueError(
+                f"No bin collections found for UPRN {uprn} ({postcode}): {detail}"
+            )
+        return bins

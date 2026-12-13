@@ -7,6 +7,23 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 BASE_URL = "https://www.hinckley-bosworth.gov.uk"
 
 
+def find_round_link(soup):
+    """Return the link to the full-year dates for the selected address's round.
+
+    Raises ValueError, naming the council's own explanation when it publishes no
+    dates for the address (it says "street information is not available online").
+    """
+    round_link = soup.find("a", href=lambda h: h and "round=" in h)
+    if round_link:
+        return round_link
+    if "not available online" in soup.get_text():
+        raise ValueError(
+            "Hinckley & Bosworth publishes no collection dates for this address "
+            '("street information is not available online")'
+        )
+    raise ValueError("Could not determine collection round for this address")
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Hinckley and Bosworth Borough Council's old iCal bin-collection feed
@@ -71,9 +88,7 @@ class CouncilClass(AbstractGetBinDataClass):
         # Selecting an address sets session state remembering it, and the
         # resulting page links to the full year of dates for the round
         # that address is on.
-        round_link = soup2.find("a", href=lambda h: h and "round=" in h)
-        if not round_link:
-            raise ValueError("Could not determine collection round for this address")
+        round_link = find_round_link(soup2)
 
         r3 = s.get(f"{BASE_URL}{round_link['href']}", timeout=15)
         r3.raise_for_status()

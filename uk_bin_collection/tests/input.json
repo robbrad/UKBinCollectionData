@@ -45,16 +45,17 @@
         "url": "https://antrimandnewtownabbey.gov.uk/residents/bins-recycling/bins-schedule/?Id=643",
         "wiki_command_url_override": "https://antrimandnewtownabbey.gov.uk/residents/bins-recycling/bins-schedule/?Id=XXXX",
         "wiki_name": "Antrim and Newtownabbey",
-        "wiki_note": "Navigate to [https://antrimandnewtownabbey.gov.uk/residents/bins-recycling/bins-schedule] and search for your street name. Use the URL with the ID to replace XXXXXXXX with your specific ID."
+        "wiki_note": "Navigate to [https://antrimandnewtownabbey.gov.uk/residents/bins-recycling/bins-schedule] and search for your street name, then use the URL with your own ID in place of XXXX. If you pass a postcode and house number as well, the scraper looks the ID up instead; the house number must match the start of the address, and several matches raise an error listing them."
     },
     "ArdsAndNorthDownCouncil": {
         "LAD24CD": "N09000011",
+        "house_number": "Bangor Castle",
+        "postcode": "BT20 4BT",
         "skip_get_url": true,
-        "uprn": "187136177",
         "url": "https://www.ardsandnorthdown.gov.uk",
         "wiki_command_url_override": "https://www.ardsandnorthdown.gov.uk",
         "wiki_name": "Ards and North Down",
-        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If none or several addresses match, the error lists them. A UPRN is still accepted for existing setups."
     },
     "ArgyllandButeCouncil": {
         "LAD24CD": "S12000035",
@@ -68,12 +69,13 @@
     },
     "ArmaghBanbridgeCraigavonCouncil": {
         "LAD24CD": "N09000002",
+        "house_number": "Killycomaine Evangelical Church",
+        "postcode": "BT63 5DL",
         "skip_get_url": true,
-        "uprn": "185625284",
         "url": "https://www.armaghbanbridgecraigavon.gov.uk/",
         "wiki_command_url_override": "https://www.armaghbanbridgecraigavon.gov.uk/",
         "wiki_name": "Armagh City, Banbridge and Craigavon",
-        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If none or several addresses match, the error lists them. A UPRN is still accepted for existing setups."
     },
     "ArunCouncil": {
         "LAD24CD": "E07000224",
@@ -1151,11 +1153,13 @@
     },
     "GosportBoroughCouncil": {
         "LAD24CD": "E07000082",
+        "house_number": "1",
         "postcode": "PO12 4RU",
         "skip_get_url": true,
         "url": "https://www.gosport.gov.uk/refuserecyclingdays",
+        "web_driver": "http://selenium:4444",
         "wiki_name": "Gosport Borough Council",
-        "wiki_note": "Pass the postcode parameter. This parser uses the Supatrak API."
+        "wiki_note": "Pass the postcode and your house number or name, which must match the start of your address. This parser requires a Selenium webdriver."
     },
     "GreatYarmouthBoroughCouncil": {
         "LAD24CD": "E07000145",
@@ -1234,9 +1238,9 @@
         "LAD24CD": "E07000165",
         "skip_get_url": true,
         "uprn": "100050414307",
-        "url": "https://secure.harrogate.gov.uk/inmyarea",
+        "url": "https://www.northyorks.gov.uk/bin-calendar/lookup",
         "wiki_name": "Harrogate",
-        "wiki_note": "Pass the UPRN, which can be found at [this site](https://secure.harrogate.gov.uk/inmyarea). URL doesn't need to be passed. Harrogate Borough Council was absorbed into North Yorkshire Council in 2023; this lookup still works, but if it stops, try the NorthYorkshire council instead."
+        "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search). URL doesn't need to be passed. Harrogate is part of North Yorkshire Council, and this reads North Yorkshire's bin calendar for Harrogate addresses."
     },
     "HartDistrictCouncil": {
         "LAD24CD": "E07000089",
@@ -1349,9 +1353,8 @@
         "skip_get_url": true,
         "uprn": "100010448773",
         "url": "https://iapp.itouchvision.com/iappcollectionday/collection-day/?uuid=FEBA68993831481FD81B2E605364D00A8DC017A4",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Hyndburn",
-        "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search). This parser requires a Selenium webdriver."
+        "wiki_note": "Pass the UPRN, or your postcode and house number. You can find the UPRN using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "InverclydeCouncil": {
         "house_number": "Cartsburn Street",
@@ -1553,11 +1556,12 @@
     },
     "LondonBoroughLambeth": {
         "LAD24CD": "E09000022",
+        "house_number": "2",
+        "postcode": "SW2 1RW",
         "skip_get_url": true,
-        "uprn": "100021881738",
         "url": "https://wasteservice.lambeth.gov.uk/WhitespaceComms/GetServicesByUprn",
         "wiki_name": "Lambeth",
-        "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If none or several addresses match, the error lists them. A UPRN is still accepted for existing setups."
     },
     "LondonBoroughLewisham": {
         "LAD24CD": "E09000023",
@@ -1994,11 +1998,12 @@
     },
     "NottinghamCityCouncil": {
         "LAD24CD": "E06000018",
+        "house_number": "2 Downing Street",
+        "postcode": "NG6 8JU",
         "skip_get_url": true,
-        "uprn": "100031540180",
-        "url": "https://geoserver.nottinghamcity.gov.uk/bincollections2/api/collection/100031540180",
+        "url": "https://www.nottinghamcity.gov.uk/information-for-residents/bin-and-rubbish-collections/check-my-bin-collection-day/",
         "wiki_name": "Nottingham",
-        "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
+        "wiki_note": "Pass your postcode and your house number with the street name (for example \"2 Downing Street\"). It must match the start of your address as the council lists it. There is no UPRN option any more. If none or several addresses match, the error lists them."
     },
     "NuneatonBedworthBoroughCouncil": {
         "LAD24CD": "E07000219",
@@ -2124,7 +2129,7 @@
         "url": "https://redditchbc.gov.uk",
         "wiki_command_url_override": "https://redditchbc.gov.uk",
         "wiki_name": "Redditch",
-        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
+        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN. A postcode and house number also work (the scraper looks the UPRN up), if you pass them without a UPRN."
     },
     "ReigateAndBansteadBoroughCouncil": {
         "LAD24CD": "E07000211",
@@ -2292,10 +2297,13 @@
     },
     "ShropshireCouncil": {
         "LAD24CD": "E06000051",
-        "url": "https://bins.shropshire.gov.uk/property/100070034731",
-        "wiki_command_url_override": "https://bins.shropshire.gov.uk/property/XXXXXXXXXXX",
+        "house_number": "PLOWDEN HALL",
+        "postcode": "SY7 8AQ",
+        "skip_get_url": true,
+        "url": "https://bins.shropshire.gov.uk/",
+        "web_driver": "http://selenium:4444",
         "wiki_name": "Shropshire",
-        "wiki_note": "Follow the instructions [here](https://bins.shropshire.gov.uk/) until you get the page showing your bin collection dates, then copy the URL and replace the URL in the command."
+        "wiki_note": "Provide your postcode and house number (or name). Add your UPRN if the house number matches several properties. Alternatively use the new your-collection-days link from bins.shropshire.gov.uk as the URL. The old /property/<UPRN> links no longer work. This parser requires a Selenium webdriver."
     },
     "SloughBoroughCouncil": {
         "LAD24CD": "E06000039",
@@ -2390,11 +2398,12 @@
     },
     "SouthLanarkshireCouncil": {
         "LAD24CD": "S12000029",
+        "house_number": "KIRKTON PARISH CHURCH",
+        "postcode": "ML8 5AA",
         "skip_get_url": true,
-        "postcode": "G74 5DQ",
         "url": "https://www.southlanarkshire.gov.uk/xfp/form/831",
         "wiki_name": "South Lanarkshire",
-        "wiki_note": "Pass your postcode. If your postcode has more than one address, also pass the house name/number as paon."
+        "wiki_note": "Pass your postcode and the house number or name, which must match the start of your address as the council lists it (so 15 will not match 150). If your postcode has only one address the house number can be left out. If none or several addresses match, the error lists them."
     },
     "SouthNorfolkCouncil": {
         "LAD24CD": "E07000149",
