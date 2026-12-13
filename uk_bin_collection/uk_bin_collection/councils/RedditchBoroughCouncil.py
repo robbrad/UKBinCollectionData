@@ -7,21 +7,6 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 ADDRESS_SEARCH_URL = "https://bincollections.redditchbc.gov.uk/"
 
 
-def match_address(options, paon):
-    """Pick the option whose label starts with (or contains) the house number/name.
-
-    options: list of (value, label). Prefers "<paon> <street>" over "<paon> <flat>",
-    then any whole-word occurrence. Raises ValueError if nothing matches.
-    """
-    paon = str(paon).strip()
-    p = re.escape(paon)
-    for pattern in (rf"^{p}[\s,]+[A-Za-z]", rf"^{p}[\s,]", rf"(^|[\s,]){p}([\s,]|$)"):
-        for value, label in options:
-            if re.search(pattern, label.strip(), re.I):
-                return value
-    raise ValueError(f"No address matching '{paon}' found for this postcode")
-
-
 # import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
     """
@@ -32,7 +17,9 @@ class CouncilClass(AbstractGetBinDataClass):
 
     def find_uprn(self, postcode, paon):
         """Resolve a UPRN from postcode + house number via the council's address search."""
-        response = requests.post(ADDRESS_SEARCH_URL, data={"PostCode": postcode}, timeout=30)
+        response = requests.post(
+            ADDRESS_SEARCH_URL, data={"PostCode": postcode}, timeout=30
+        )
         response.raise_for_status()
         dropdown = BeautifulSoup(response.content, "html.parser").find(
             "select", {"name": "UPRN"}
@@ -44,7 +31,7 @@ class CouncilClass(AbstractGetBinDataClass):
         ]
         if not options:
             raise ValueError(f"No addresses found for postcode {postcode}")
-        return match_address(options, paon)
+        return select_unique_address(options, paon, label=lambda option: option[1])[0]
 
     def parse_data(self, page: str, **kwargs) -> dict:
 
@@ -103,6 +90,9 @@ class CouncilClass(AbstractGetBinDataClass):
                     ).strftime("%d/%m/%Y"),
                 }
                 bindata["bins"].append(dict_data)
+
+        if not bindata["bins"]:
+            raise ValueError(f"No bin collections found for UPRN {user_uprn}")
 
         bindata["bins"].sort(
             key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
