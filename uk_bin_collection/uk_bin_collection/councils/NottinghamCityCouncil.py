@@ -94,6 +94,14 @@ class CouncilClass(AbstractGetBinDataClass):
                 "Nottingham needs house_number (number and street, e.g. "
                 "'10 Downing Street') and postcode"
             )
+        # The council's address search is free text and ignores the postcode, so a bare number
+        # would match parcels all over the city. The street has to be part of the house number.
+        if not re.search(r"[A-Za-z]{2,}", str(house_number)):
+            raise ValueError(
+                f"Nottingham needs the street name as well as the number in the house number "
+                f"field, for example '{str(house_number).strip()} Example Street' (got "
+                f"'{str(house_number).strip()}'). The postcode alone cannot pick the street."
+            )
         check_postcode(postcode)
 
         qualifiers = [
