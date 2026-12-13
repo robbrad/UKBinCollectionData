@@ -1153,11 +1153,13 @@
     },
     "GosportBoroughCouncil": {
         "LAD24CD": "E07000082",
+        "house_number": "1",
         "postcode": "PO12 4RU",
         "skip_get_url": true,
         "url": "https://www.gosport.gov.uk/refuserecyclingdays",
+        "web_driver": "http://selenium:4444",
         "wiki_name": "Gosport Borough Council",
-        "wiki_note": "Pass the postcode parameter. This parser uses the Supatrak API."
+        "wiki_note": "Pass the postcode and your house number or name, which must match the start of your address. This parser requires a Selenium webdriver."
     },
     "GreatYarmouthBoroughCouncil": {
         "LAD24CD": "E07000145",
@@ -2294,10 +2296,13 @@
     },
     "ShropshireCouncil": {
         "LAD24CD": "E06000051",
-        "url": "https://bins.shropshire.gov.uk/property/100070034731",
-        "wiki_command_url_override": "https://bins.shropshire.gov.uk/property/XXXXXXXXXXX",
+        "house_number": "PLOWDEN HALL",
+        "postcode": "SY7 8AQ",
+        "skip_get_url": true,
+        "url": "https://bins.shropshire.gov.uk/",
+        "web_driver": "http://selenium:4444",
         "wiki_name": "Shropshire",
-        "wiki_note": "Follow the instructions [here](https://bins.shropshire.gov.uk/) until you get the page showing your bin collection dates, then copy the URL and replace the URL in the command."
+        "wiki_note": "Provide your postcode and house number (or name). Add your UPRN if the house number matches several properties. Alternatively use the new your-collection-days link from bins.shropshire.gov.uk as the URL. The old /property/<UPRN> links no longer work. This parser requires a Selenium webdriver."
     },
     "SloughBoroughCouncil": {
         "LAD24CD": "E06000039",
