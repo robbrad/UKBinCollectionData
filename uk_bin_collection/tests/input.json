@@ -49,14 +49,13 @@
     },
     "ArdsAndNorthDownCouncil": {
         "LAD24CD": "N09000011",
-        "house_number": "12",
-        "postcode": "BT20 5DW",
+        "house_number": "Bangor Castle",
+        "postcode": "BT20 4BT",
         "skip_get_url": true,
-        "uprn": "187136177",
         "url": "https://www.ardsandnorthdown.gov.uk",
         "wiki_command_url_override": "https://www.ardsandnorthdown.gov.uk",
         "wiki_name": "Ards and North Down",
-        "wiki_note": "Pass the postcode and house number, or a UPRN. The UPRN is used when both are given."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If none or several addresses match, the error lists them. A UPRN is still accepted for existing setups."
     },
     "ArgyllandButeCouncil": {
         "LAD24CD": "S12000035",

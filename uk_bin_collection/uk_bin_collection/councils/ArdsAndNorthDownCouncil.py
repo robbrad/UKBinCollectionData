@@ -6,22 +6,9 @@ from bs4 import BeautifulSoup
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-ADDRESS_API_URL = "https://ardsandnorthdownbincalendar.azurewebsites.net/api/addresses/{}"
-
-
-def match_address(options, paon):
-    """Pick the option whose label starts with (or contains) the house number/name.
-
-    options: list of (value, label). Prefers "<paon> <street>" over "<paon> <flat>",
-    then any whole-word occurrence. Raises ValueError if nothing matches.
-    """
-    paon = str(paon).strip()
-    p = re.escape(paon)
-    for pattern in (rf"^{p}[\s,]+[A-Za-z]", rf"^{p}[\s,]", rf"(^|[\s,]){p}([\s,]|$)"):
-        for value, label in options:
-            if re.search(pattern, label.strip(), re.I):
-                return value
-    raise ValueError(f"No address matching '{paon}' found for this postcode")
+ADDRESS_API_URL = (
+    "https://ardsandnorthdownbincalendar.azurewebsites.net/api/addresses/{}"
+)
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -41,7 +28,7 @@ class CouncilClass(AbstractGetBinDataClass):
         if not addresses:
             raise ValueError(f"No addresses found for postcode {postcode}")
         options = [(a["uprn"], a.get("addressText", "")) for a in addresses]
-        return match_address(options, paon)
+        return select_unique_address(options, paon, label=lambda option: option[1])[0]
 
     def parse_data(self, page: str, **kwargs) -> dict:
         # UPRN if given, otherwise resolve it from postcode + house number
@@ -130,6 +117,9 @@ class CouncilClass(AbstractGetBinDataClass):
                 "collectionDate": date.strftime("%d/%m/%Y"),
             }
             bindata["bins"].append(dict_data)
+
+        if not bindata["bins"]:
+            raise ValueError(f"No bin collections found for UPRN {user_uprn}")
 
         bindata["bins"].sort(
             key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
