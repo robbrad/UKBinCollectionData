@@ -1,82 +1,122 @@
-import requests
+import re
 from datetime import datetime
-from uk_bin_collection.uk_bin_collection.common import date_format
+
+from selenium.webdriver.common.by import By
+from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
+
+from uk_bin_collection.uk_bin_collection.common import (
+    check_postcode,
+    create_webdriver,
+    date_format,
+)
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+FORM_URL = "https://www.gosport.gov.uk/refuserecyclingdays"
+FORM_PREFIX = "QUERYWARDSCOLLECTIONSWS_PAGE1"
+WAIT_SECONDS = 30
+
+_COLLECTION_LINE = re.compile(
+    r"The (?P<service>.+?) Waste Collection Service is scheduled to be collected "
+    r"on (?P<date>\d{2}/\d{2}/\d{4})"
+)
+
+
+def select_address(options: list[tuple[str, str]], house_number: str) -> str:
+    """Return the value of the one dropdown option whose address starts with house_number.
+
+    options are (value, label) pairs; labels look like
+    " 1 BERYTON ROAD, GOSPORT, HAMPSHIRE, PO12 4RU, 37019526". The match is
+    start-anchored and whole-word ("1" never matches "10"); zero or several
+    matches raise, listing the candidates.
+    """
+    wanted = re.compile(rf"^{re.escape(house_number.strip())}(?![\w])", re.IGNORECASE)
+    matches = [(v, label) for v, label in options if v and wanted.match(label.strip())]
+    if len(matches) != 1:
+        candidates = "; ".join(label.strip() for _, label in options if _)
+        raise ValueError(
+            f"Expected exactly one address starting with '{house_number}', found "
+            f"{len(matches)}. Candidates: {candidates}"
+        )
+    return matches[0][0]
+
+
+def parse_collections(text: str) -> dict:
+    """Turn the results page text into the standard {"bins": [...]} shape."""
+    bins = []
+    for match in _COLLECTION_LINE.finditer(text):
+        collection_date = datetime.strptime(match.group("date"), "%d/%m/%Y")
+        bins.append(
+            {
+                "type": match.group("service").upper(),
+                "collectionDate": collection_date.strftime(date_format),
+            }
+        )
+    if not bins:
+        raise ValueError("No collection dates found on Gosport's results page.")
+    return {"bins": bins}
 
 
 class CouncilClass(AbstractGetBinDataClass):
     """
-    Concrete class for Gosport Borough Council bin collection data.
-    Uses the Supatrak API to fetch collection schedules by postcode.
+    Gosport Borough Council.
+
+    The Supatrak API this scraper used (api.supatrak.com) is gone - the domain
+    is parked. The council's own form (a GOSS iCM page) fills the address
+    dropdown with JavaScript, so it is driven in a browser: enter the postcode,
+    pick the address starting with the house number (selecting it submits the
+    form), then read the results page.
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        """
-        Fetch bin collection data for Gosport Borough Council using postcode.
-
-        Args:
-            page (str): Unused parameter (kept for interface compatibility).
-            postcode (str, in kwargs): Postcode to search for collection data.
-
-        Returns:
-            dict: Dictionary containing bin collection data with structure:
-                {
-                    "bins": [
-                        {
-                            "type": str,  # Bin type (e.g., "DOMESTIC", "RECYCLING", "GARDEN")
-                            "collectionDate": str  # Date in standard format
-                        },
-                        ...
-                    ]
-                }
-
-        Raises:
-            ValueError: If postcode is not provided or API request fails.
-        """
         postcode = kwargs.get("postcode")
+        house_number = (kwargs.get("paon") or kwargs.get("number") or "").strip()
         if not postcode:
             raise ValueError("Postcode is required for Gosport Borough Council")
+        check_postcode(postcode)
+        if not house_number:
+            raise ValueError(
+                "House number is required for Gosport Borough Council (-n / --number)"
+            )
 
-        # API endpoint from the council's website JavaScript
-        api_url = "https://api.supatrak.com/API/JobTrak/NextCollection"
-        
-        # Headers from the council's website
-        headers = {
-            "Authorization": "Basic VTAwMDE4XEFQSTpUcjRja2luZzEh",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-        }
-
-        params = {"postcode": postcode}
-
+        driver = create_webdriver(
+            kwargs.get("web_driver"), kwargs.get("headless"), None, __name__
+        )
         try:
-            response = requests.get(api_url, headers=headers, params=params, timeout=30)
-            response.raise_for_status()
-            data = response.json()
-        except requests.exceptions.RequestException as e:
-            raise ValueError(f"Failed to fetch bin collection data: {e}")
+            driver.get(FORM_URL)
+            wait = WebDriverWait(driver, WAIT_SECONDS)
+            for reject in driver.find_elements(By.CSS_SELECTOR, ".btn--cookie-reject"):
+                if reject.is_displayed():
+                    reject.click()
+            wait.until(
+                EC.element_to_be_clickable((By.ID, f"{FORM_PREFIX}_POSTCODE"))
+            ).send_keys(postcode)
+            driver.find_element(By.ID, f"{FORM_PREFIX}_GETADDRESSES_NEXT").click()
 
-        if not data or len(data) == 0:
-            raise ValueError(f"No collection data found for postcode: {postcode}")
+            wait.until(
+                lambda d: len(
+                    d.find_elements(By.CSS_SELECTOR, f"#{FORM_PREFIX}_PROPERTY option")
+                )
+                > 1
+            )
+            options = driver.execute_script(
+                "return [...document.querySelectorAll("
+                f"'#{FORM_PREFIX}_PROPERTY option')].map(o => [o.value, o.textContent]);"
+            )
+            value = select_address([tuple(o) for o in options], house_number)
 
-        bins = []
-        seen = set()  # Track unique type+date combinations
-        
-        for collection in data:
-            waste_type = collection.get("WasteType", "Unknown")
-            next_collection = collection.get("NextCollection")
-            
-            if next_collection:
-                # Parse the date string (format: "2025-02-05T00:00:00")
-                collection_date = datetime.fromisoformat(next_collection.replace("Z", "+00:00"))
-                formatted_date = collection_date.strftime(date_format)
-                
-                # Create unique key to avoid duplicates
-                unique_key = (waste_type, formatted_date)
-                if unique_key not in seen:
-                    seen.add(unique_key)
-                    bins.append({
-                        "type": waste_type,
-                        "collectionDate": formatted_date
-                    })
-
-        return {"bins": bins}
+            # The dropdown is replaced by a "chosen" widget, so set it directly;
+            # the change event submits the form.
+            driver.execute_script(
+                f"const s = document.getElementById('{FORM_PREFIX}_PROPERTY');"
+                "s.value = arguments[0];"
+                "s.dispatchEvent(new Event('change', {bubbles: true}));",
+                value,
+            )
+            wait.until(
+                lambda d: "Upcoming collections"
+                in d.find_element(By.TAG_NAME, "main").text
+            )
+            return parse_collections(driver.find_element(By.TAG_NAME, "main").text)
+        finally:
+            driver.quit()
