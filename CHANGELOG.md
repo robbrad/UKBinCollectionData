@@ -1,4 +1,11 @@
 =======
+## 0.174.1 (2026-12-13)
+
+### Fix
+
+- **nottingham**: ask for the street name when only a house number is given
+- **nottingham**: ask for the street name when only a house number is given
+
 ## 0.174.0 (2026-12-13)
 
 ### BREAKING CHANGE
