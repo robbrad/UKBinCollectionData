@@ -87,9 +87,10 @@ def select_unique_address(options, wanted: str, label=lambda option: option):
     pattern = re.compile(
         rf"{re.escape(re.sub(r'\s*,\s*', ' ', wanted_text))}(?!\w)", re.IGNORECASE
     )
-    unique = list(
-        dict.fromkeys(options if not isinstance(options, dict) else options.items())
-    )
+    unique = []
+    for option in options:
+        if option not in unique:
+            unique.append(option)
     matches = [option for option in unique if pattern.match(text(option))]
     if len(matches) == 1:
         return matches[0]

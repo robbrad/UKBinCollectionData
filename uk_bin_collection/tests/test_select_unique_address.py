@@ -69,3 +69,16 @@ def test_plain_string_options_work_without_a_label_function():
 def test_a_blank_house_number_is_rejected():
     with pytest.raises(ValueError):
         select_unique_address(["3 Elm Road"], "  ")
+
+
+def test_options_that_are_dicts_work_and_exact_duplicates_collapse():
+    options = [
+        {"text": "7 Mill Lane", "id": 1},
+        {"text": "7 Mill Lane", "id": 1},
+        {"text": "70 Mill Lane", "id": 2},
+    ]
+
+    assert (
+        select_unique_address(options, "7", label=lambda option: option["text"])["id"]
+        == 1
+    )
