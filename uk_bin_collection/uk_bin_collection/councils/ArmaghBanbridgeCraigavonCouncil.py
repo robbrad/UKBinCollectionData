@@ -9,21 +9,6 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 ADDRESS_URL = "https://www.armaghbanbridgecraigavon.gov.uk/resident/binday-address/"
 
 
-def match_address(options, paon):
-    """Pick the option whose label starts with (or contains) the house number/name.
-
-    options: list of (value, label). Prefers "<paon> <street>" over "<paon> <flat>",
-    then any whole-word occurrence. Raises ValueError if nothing matches.
-    """
-    paon = str(paon).strip()
-    p = re.escape(paon)
-    for pattern in (rf"^{p}[\s,]+[A-Za-z]", rf"^{p}[\s,]", rf"(^|[\s,]){p}([\s,]|$)"):
-        for value, label in options:
-            if re.search(pattern, label.strip(), re.I):
-                return value
-    raise ValueError(f"No address matching '{paon}' found for this postcode")
-
-
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -91,7 +76,9 @@ class CouncilClass(AbstractGetBinDataClass):
             ]
             if not options:
                 raise ValueError(f"No addresses found for postcode {user_postcode}")
-            user_uprn = match_address(options, user_paon)
+            user_uprn = select_unique_address(
+                options, user_paon, label=lambda option: option[1]
+            )[0]
         check_uprn(user_uprn)
 
         url = f"https://www.armaghbanbridgecraigavon.gov.uk/resident/binday-result/?address={user_uprn}"
@@ -107,6 +94,9 @@ class CouncilClass(AbstractGetBinDataClass):
             bindata["bins"].append({"collectionDate": collection, "type": "Recycling"})
         for collection in extract_bin_schedule(soup, "heading bg-brown"):
             bindata["bins"].append({"collectionDate": collection, "type": "Garden"})
+
+        if not bindata["bins"]:
+            raise ValueError(f"No bin collections found for UPRN {user_uprn}")
 
         bindata["bins"].sort(
             key=lambda x: datetime.strptime(x["collectionDate"], "%d/%m/%Y")
