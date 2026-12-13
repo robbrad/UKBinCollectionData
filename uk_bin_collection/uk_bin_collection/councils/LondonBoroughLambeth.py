@@ -7,21 +7,6 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 ADDRESS_SEARCH_URL = "https://wasteservice.lambeth.gov.uk/LLPG/addressSearch"
 
 
-def match_address(options, paon):
-    """Pick the option whose label starts with (or contains) the house number/name.
-
-    options: list of (value, label). Prefers "<paon> <street>" over "<paon> <flat>",
-    then any whole-word occurrence. Raises ValueError if nothing matches.
-    """
-    paon = str(paon).strip()
-    p = re.escape(paon)
-    for pattern in (rf"^{p}[\s,]+[A-Za-z]", rf"^{p}[\s,]", rf"(^|[\s,]){p}([\s,]|$)"):
-        for value, label in options:
-            if re.search(pattern, label.strip(), re.I):
-                return value
-    raise ValueError(f"No address matching '{paon}' found for this postcode")
-
-
 # import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
     """
@@ -43,18 +28,19 @@ class CouncilClass(AbstractGetBinDataClass):
         for r in results:
             pao = f"{r.get('PAO_START_NUMBER', '')}{r.get('PAO_START_SUFFIX', '')}"
             label = " ".join(
-                x for x in (pao, r.get("PAO_TEXT"), r.get("STREET"), r.get("SAO_TEXT")) if x
+                x
+                for x in (pao, r.get("PAO_TEXT"), r.get("STREET"), r.get("SAO_TEXT"))
+                if x
             )
             options.append((r["UPRN"], label))
-        return match_address(options, paon)
+        return select_unique_address(options, paon, label=lambda option: option[1])[0]
 
     def parse_data(self, page: str, **kwargs) -> dict:
-
         """
         Parse bin collection data for a given UPRN from the Lambeth waste service API.
-        
+
         Posts the UPRN to the Lambeth "GetServicesByUprn" endpoint, extracts services that include a next collection date and a container, normalizes commercial container types to either "recycling" (if the container name contains "Recycling") or "refuse", and returns a dictionary with a "bins" list where each entry contains the bin type and the collection date formatted according to `date_format`.
-        
+
         Parameters:
             page (str): HTML or page content provided to the parser (not used by this implementation).
             uprn (str, optional, in kwargs): The UPRN to query.
@@ -64,7 +50,7 @@ class CouncilClass(AbstractGetBinDataClass):
             dict: A dictionary with a single key "bins" mapping to a list of objects with:
                 - "type" (str): Bin type (e.g., "recycling", "refuse", or the container's DisplayPhrase).
                 - "collectionDate" (str): Collection date formatted using `date_format`.
-        
+
         Raises:
             ConnectionRefusedError: If the API response status code is not 200.
         """
@@ -114,5 +100,8 @@ class CouncilClass(AbstractGetBinDataClass):
                                 ).strftime(date_format),
                             }
                             data["bins"].append(dict_data)
+
+        if not data["bins"]:
+            raise ValueError(f"No bin collections found for UPRN {user_uprn}")
 
         return data

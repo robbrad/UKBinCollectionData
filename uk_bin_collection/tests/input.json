@@ -1555,13 +1555,12 @@
     },
     "LondonBoroughLambeth": {
         "LAD24CD": "E09000022",
-        "house_number": "5",
-        "postcode": "SW4 6BS",
+        "house_number": "2",
+        "postcode": "SW2 1RW",
         "skip_get_url": true,
-        "uprn": "100021881738",
         "url": "https://wasteservice.lambeth.gov.uk/WhitespaceComms/GetServicesByUprn",
         "wiki_name": "Lambeth",
-        "wiki_note": "Pass the postcode and house number, or a UPRN. The UPRN is used when both are given."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If none or several addresses match, the error lists them. A UPRN is still accepted for existing setups."
     },
     "LondonBoroughLewisham": {
         "LAD24CD": "E09000023",
