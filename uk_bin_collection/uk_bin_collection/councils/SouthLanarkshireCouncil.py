@@ -77,30 +77,18 @@ class CouncilClass(AbstractGetBinDataClass):
         if not options:
             raise ValueError(f"No addresses found for postcode {user_postcode}")
 
-        chosen_value = None
         if user_paon:
-            # Word-boundary match so "1" doesn't pick "10 ..." and "21" still
-            # matches flat-style labels like "0-1, 21 Victoria Street".
-            paon_pattern = re.compile(
-                rf"(?<![\w-]){re.escape(user_paon.strip())}(?![\w-])", re.IGNORECASE
-            )
-            # Prefer an address that starts with the paon, then any match.
-            for value, text in options:
-                if paon_pattern.match(text):
-                    chosen_value = value
-                    break
-            if not chosen_value:
-                for value, text in options:
-                    if paon_pattern.search(text):
-                        chosen_value = value
-                        break
-            if not chosen_value:
-                raise ValueError(
-                    f"Could not match house number/name '{user_paon}' among "
-                    f"{len(options)} addresses for postcode {user_postcode}"
-                )
-        else:
+            chosen_value = select_unique_address(
+                options, user_paon, label=lambda option: option[1]
+            )[0]
+        elif len(options) == 1:
             chosen_value = options[0][0]
+        else:
+            raise ValueError(
+                f"{len(options)} addresses found for postcode {user_postcode}, so a house "
+                "number or name is needed. Addresses found: "
+                + "; ".join(text for _, text in options[:10])
+            )
 
         token = soup.find("input", {"name": "__token"})["value"]
         address_field = address_select["name"]

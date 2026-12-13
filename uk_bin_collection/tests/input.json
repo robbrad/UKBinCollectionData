@@ -2400,11 +2400,12 @@
     },
     "SouthLanarkshireCouncil": {
         "LAD24CD": "S12000029",
+        "house_number": "KIRKTON PARISH CHURCH",
+        "postcode": "ML8 5AA",
         "skip_get_url": true,
-        "postcode": "G74 5DQ",
         "url": "https://www.southlanarkshire.gov.uk/xfp/form/831",
         "wiki_name": "South Lanarkshire",
-        "wiki_note": "Pass your postcode. If your postcode has more than one address, also pass the house name/number as paon."
+        "wiki_note": "Pass your postcode and the house number or name, which must match the start of your address as the council lists it (so 15 will not match 150). If your postcode has only one address the house number can be left out. If none or several addresses match, the error lists them."
     },
     "SouthNorfolkCouncil": {
         "LAD24CD": "E07000149",
