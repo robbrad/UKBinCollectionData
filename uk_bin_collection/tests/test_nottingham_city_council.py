@@ -4,9 +4,12 @@ The old geoserver bincollections2 UPRN API now returns 404; the council uses a
 ReCollect widget (area NottinghamCityCoun).
 """
 
+from unittest.mock import patch
+
 import pytest
 
 from uk_bin_collection.uk_bin_collection.councils.NottinghamCityCouncil import (
+    CouncilClass,
     parse_events,
     select_place_id,
 )
@@ -79,3 +82,18 @@ def test_parse_events_pickups_only_deduped_sorted():
 def test_parse_events_empty_raises():
     with pytest.raises(ValueError):
         parse_events({"events": []})
+
+
+def test_a_bare_number_is_rejected_before_any_lookup_with_a_hint_to_add_the_street():
+    # Nottingham's address search is free text and ignores the postcode, so a number on its
+    # own would list parcels from all over the city (#2362). Ask for the street instead.
+    with patch(
+        "uk_bin_collection.uk_bin_collection.councils.NottinghamCityCouncil._get_json"
+    ) as lookup, patch(
+        "uk_bin_collection.uk_bin_collection.councils.NottinghamCityCouncil.check_postcode"
+    ):
+        for bare in ("123", " 12 ", "12A"):
+            with pytest.raises(ValueError, match="street name"):
+                CouncilClass().parse_data("", house_number=bare, postcode="NG1 1AA")
+
+    lookup.assert_not_called()
