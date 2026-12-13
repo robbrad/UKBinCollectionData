@@ -12,11 +12,11 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 # iTouchVision iApp. The React front end at iapp.itouchvision.com calls these
 # JSON endpoints with an AES-CBC encrypted query in the P_PARAMETER header and
 # returns an AES-CBC encrypted hex body. Key/IV are static in the public JS
-# bundle (same values as NewportCityCouncil).
+# bundle (same values as NewportCityCouncil; iTouchVision rotated them in Dec 2026).
 API_URL = "https://itouchvision.app/portal/itouchvision/"
 HYNDBURN_UUID = "FEBA68993831481FD81B2E605364D00A8DC017A4"
-KEY_HEX = "F57E76482EE3DC3336495DEDEEF3962671B054FE353E815145E29C5689F72FEC"
-IV_HEX = "2CBF4FC35C69B82362D393A4F0B9971A"
+KEY_HEX = "4D40685668637B6E4D48472D44705223392F6F7C6D29407D4774577C435E5456"
+IV_HEX = "2C4E287B6E2B7571223B4D385D797E44"
 
 
 def _encrypt(payload: dict) -> str:
@@ -100,17 +100,16 @@ class CouncilClass(AbstractGetBinDataClass):
             if not addresses:
                 raise ValueError(f"No addresses found for postcode {user_postcode}")
             if user_paon:
-                pattern = re.compile(rf"\b{re.escape(str(user_paon).strip())}\b", re.I)
-                matches = [a for a in addresses if pattern.search(a["FULL_ADDRESS"])]
-                if not matches:
-                    raise ValueError(
-                        f"Address '{user_paon}' not found for postcode {user_postcode}"
-                    )
-                user_uprn = matches[0]["UPRN"]
+                user_uprn = select_unique_address(
+                    addresses, user_paon, label=lambda a: a["FULL_ADDRESS"]
+                )["UPRN"]
             elif len(addresses) == 1:
                 user_uprn = addresses[0]["UPRN"]
             else:
-                raise ValueError("Multiple addresses found; provide a UPRN or house number")
+                raise ValueError(
+                    "Multiple addresses found for this postcode, so a house number is needed: "
+                    + "; ".join(a["FULL_ADDRESS"] for a in addresses[:10])
+                )
 
         check_uprn(str(user_uprn))
 
