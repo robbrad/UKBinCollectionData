@@ -19,21 +19,6 @@ HEADERS = {
 }
 
 
-def match_address(options, paon):
-    """Pick the option whose label starts with (or contains) the house number/name.
-
-    options: list of (value, label). Prefers "<paon> <street>" over "<paon> <flat>",
-    then any whole-word occurrence. Raises ValueError if nothing matches.
-    """
-    paon = str(paon).strip()
-    p = re.escape(paon)
-    for pattern in (rf"^{p}[\s,]+[A-Za-z]", rf"^{p}[\s,]", rf"(^|[\s,]){p}([\s,]|$)"):
-        for value, label in options:
-            if re.search(pattern, label.strip(), re.I):
-                return value
-    raise ValueError(f"No address matching '{paon}' found for this postcode")
-
-
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -67,7 +52,7 @@ class CouncilClass(AbstractGetBinDataClass):
             for o in dropdown.find_all("option")
             if o.get("value")
         ]
-        return match_address(options, paon)
+        return select_unique_address(options, paon, label=lambda option: option[1])[0]
 
     def parse_data(self, page: str, **kwargs) -> dict:
 
@@ -91,7 +76,7 @@ class CouncilClass(AbstractGetBinDataClass):
 
         collection_divs = soup.select("div.feature-box.bins")
         if not collection_divs:
-            raise Exception("No collections found")
+            raise ValueError("No collections found for this property")
 
         for collection_div in collection_divs:
             date_p = collection_div.select_one("p.date")
