@@ -288,6 +288,20 @@ including the squash-merge title.**
 - Release chain: `fix:` lands on master → bump commit plus tag `X.Y.Z` → `release.yml`
   publishes to PyPI (with the PyPI-propagation wait added in #2242), builds Docker, and
   bumps the HA manifest and `INPUT_JSON_URL`.
+- **Breaking changes must reach users in the release notes.** The GitHub release body is
+  auto-generated from PR *titles* (`generateReleaseNotes: true`), so it never says what a user has
+  to do, and Carmarthenshire, Epping Forest and Lancaster were missed that way. For any change that
+  renames a sensor, changes the inputs a council needs (UPRN to postcode, a new browser or no
+  browser, a house number now required), or starts raising where it used to guess:
+  1. Put a `BREAKING CHANGE:` footer on the commit describing what users must do. With
+     `major_version_zero = true` this bumps the minor version (0.173.x to 0.174.0) and lands in
+     `CHANGELOG.md`. Do it on your own commits; a contributor's commit can't be re-footed without
+     rewriting their authorship, so describe theirs in the PR body.
+  2. Put a "Breaking changes" section in the PR description (reconfigure / sensors renamed /
+     now errors instead of guessing / no action needed).
+  3. After the release job succeeds, append the same section to the release:
+     `gh release view X.Y.Z --json body --jq .body > notes.md`, append, then
+     `gh release edit X.Y.Z --notes-file notes.md`. Check it afterwards.
 - **After every merge**, confirm `Release - Bump Version` succeeded and a new tag exists.
   If it failed, find out why before closing out.
 - Attribution trailers on every commit, and the "Generated with Claude Code" footer on PR
