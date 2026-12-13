@@ -1,13 +1,49 @@
-import json
-from datetime import datetime
+from datetime import date, datetime
 
 import requests
-import urllib3
+from bs4 import BeautifulSoup
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+SCHEDULE_URL = "https://blackburn.gov.uk/waste-collection-schedule/view/{uprn}"
+REQUEST_TIMEOUT_SECONDS = 30
+
+
+def parse_collection_schedule(html: str, uprn: str, today: date) -> dict:
+    """Parse the council's per-UPRN collection calendar page.
+
+    Raises ValueError if the page holds no calendar (for example a
+    non-domestic property) so a caller never sees a silent empty result.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    days = soup.select("li.waste-collection__day")
+    if not days:
+        raise ValueError(
+            f"No collection schedule found for UPRN {uprn}. Check it is a "
+            "domestic property."
+        )
+
+    bins = []
+    for day in days:
+        time_tag = day.select_one("time[datetime]")
+        type_tag = day.select_one(".waste-collection__day--type")
+        if time_tag is None or type_tag is None:
+            raise ValueError("Unexpected collection calendar markup")
+        collection_date = datetime.strptime(time_tag["datetime"], "%Y-%m-%d")
+        if collection_date.date() < today:
+            continue
+        bins.append(
+            {
+                "type": type_tag.get_text(strip=True),
+                "collectionDate": collection_date.strftime(date_format),
+            }
+        )
+
+    if not bins:
+        raise ValueError(f"No upcoming collections found for UPRN {uprn}")
+    bins.sort(key=lambda x: datetime.strptime(x["collectionDate"], date_format))
+    return {"bins": bins}
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -15,51 +51,10 @@ class CouncilClass(AbstractGetBinDataClass):
         uprn = kwargs.get("uprn")
         check_uprn(uprn)
 
-        data = {"bins": []}
-        current_month = datetime.today().strftime("%m")
-        current_year = datetime.today().strftime("%Y")
-
-        url = (
-            f"https://mybins.blackburn.gov.uk/api/mybins/getbincollectiondays"
-            f"?uprn={uprn}&month={current_month}&year={current_year}"
-        )
-
         response = requests.get(
-            url,
-            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"},
-            verify=False,
-            timeout=30,
+            SCHEDULE_URL.format(uprn=uprn),
+            headers={"User-Agent": get_scraper_user_agent()},
+            timeout=REQUEST_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
-        json_result = response.json()
-
-        bin_collections = json_result.get("BinCollectionDays", [])
-        for collection in bin_collections:
-            if collection is None:
-                continue
-            entry = collection[0] if isinstance(collection, list) else collection
-            bin_type = entry.get("BinType")
-            current_collection_date = entry.get("CollectionDate")
-            if not current_collection_date:
-                continue
-            current_dt = datetime.strptime(current_collection_date, "%Y-%m-%d")
-            next_collection_date = entry.get("NextScheduledCollectionDate")
-
-            if next_collection_date:
-                next_dt = datetime.strptime(next_collection_date, "%Y-%m-%d")
-                if datetime.today().date() <= current_dt.date() < next_dt.date():
-                    collection_date = current_dt
-                else:
-                    collection_date = next_dt
-            else:
-                collection_date = current_dt
-
-            data["bins"].append({
-                "type": bin_type,
-                "collectionDate": collection_date.strftime(date_format),
-            })
-
-        data["bins"].sort(
-            key=lambda x: datetime.strptime(x.get("collectionDate"), date_format)
-        )
-        return data
+        return parse_collection_schedule(response.text, uprn, date.today())
