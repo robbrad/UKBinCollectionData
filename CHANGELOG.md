@@ -1,4 +1,71 @@
 =======
+## 0.174.0 (2026-12-13)
+
+### BREAKING CHANGE
+
+- Gosport now needs a house number or name with your postcode, and a browser
+(Selenium). Existing postcode-only setups must be reconfigured.
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+- Shropshire's old /property/<UPRN> links no longer work. Reconfigure with your
+postcode and house number, or the new your-collection-days link. A browser (Selenium) is needed.
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+- Nottingham no longer accepts a UPRN. Reconfigure with your postcode and your house
+number with street name (for example "10 Example Street").
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+- the weekly food collection is no longer reported for Blackburn with Darwen, because
+the council's new page does not list it.
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+- South Lanarkshire no longer takes the first address when your postcode has several.
+Add your house number or name, which must match the start of your address.
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+
+### Feat
+
+- rewrite hyndburn as a plain http scraper
+
+### Fix
+
+- December pass (council fixes, 11 contributor PRs consolidated, breaking changes noted)
+- **nottingham**: set the test entry for the new postcode and house number lookup
+- **shropshire**: set the Shropshire and Gosport test entries for their new lookups
+- **havering**: trust the intermediate certificate the council's API server forgets to send
+- **hyndburn**: use the rotated iTouchVision key and the shared address matcher
+- **common**: let select_unique_address take options that are dicts
+- **lambeth**: match the house number with the shared matcher and add tests
+- **armagh-banbridge**: match the house number with the shared matcher and add tests
+- **ards-north-down**: match the house number with the shared matcher and add tests
+- **antrim-newtownabbey**: match the house number with the shared matcher and add tests
+- **redditch**: match the house number with the shared matcher and add tests
+- **gosport**: drive the council's own form because api.supatrak.com is gone
+- **cardiff**: read the new webforms proxy instead of the retired auth service
+- **itouchvision**: use the rotated AES key for Newport and Buckinghamshire
+- **hammersmith-fulham**: raise the council's no-results message and add a timeout
+- **hinckley-bosworth**: say when the council has no online street information
+- **north-lanarkshire**: raise when the council redirects to no-information-found
+- **belfast**: raise the council's own message when it has no bin data
+- **walsall**: fetch with curl_cffi because the WAF challenges python-requests
+- **shropshire**: look up the property id through the council's new site
+- **cannock-chase**: add explicit request timeouts for Cannock Chase and Burnley
+- **east-renfrewshire**: say when the council's address lookup returns nothing
+- **nottingham**: use the council's new ReCollect lookup
+- **blackburn**: read the council's new waste collection schedule page
+- **south-lanarkshire**: choose the address with the shared matcher and never take the first
+- tighten south lanarkshire address matching
+- look up lambeth uprn from postcode and house number
+- look up armagh banbridge craigavon uprn from postcode
+- look up ards and north down uprn from postcode and house number
+- look up antrim and newtownabbey property id from postcode
+- look up redditch uprn from postcode and house number
+- **harrogate**: add a request timeout, offline tests and a current UPRN lookup note
+- **wyre-forest**: read the literal date the council page now shows for one bin
+- **south-hams**: stop sending the retired fcc_session_cookie
+- reuse initial collection data when setting up calendars
+- scrape North Yorkshire bin calendar for Harrogate
+
+### Refactor
+
+- **common**: add select_unique_address, an address matcher that never guesses
+
 ## 0.173.9 (2026-11-28)
 
 ### Fix
