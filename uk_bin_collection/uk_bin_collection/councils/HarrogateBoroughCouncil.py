@@ -31,7 +31,7 @@ class CouncilClass(AbstractGetBinDataClass):
             f"/bin-calendar/Harrogate/results/{user_uprn}/ajax"
         )
 
-        response = requests.get(url, headers=headers)
+        response = requests.get(url, headers=headers, timeout=30)
         response.raise_for_status()
 
         # The page is rendered client-side. Drupal's AJAX endpoint returns a
@@ -47,9 +47,7 @@ class CouncilClass(AbstractGetBinDataClass):
                 break
 
         if not html:
-            raise ValueError(
-                f"Could not find bin collection data for UPRN {user_uprn}"
-            )
+            raise ValueError(f"Could not find bin collection data for UPRN {user_uprn}")
 
         soup = BeautifulSoup(html, features="html.parser")
 
