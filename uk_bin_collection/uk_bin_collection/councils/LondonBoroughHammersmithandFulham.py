@@ -15,6 +15,21 @@ class CouncilClass(AbstractGetBinDataClass):
     implementation.
     """
 
+    @staticmethod
+    def parse_result_links(html, postcode: str) -> list:
+        """Return the "<Day> - <bin type>" links from the results page.
+
+        Raises ValueError when the council reports no results for the postcode.
+        """
+        soup = BeautifulSoup(html, features="html.parser")
+        results = soup.find("div", {"class": "nearest-search-results"})
+        ol = results.find("ol") if results else None
+        links = ol.find_all("a") if ol else []
+        if not links:
+            message = results.get_text(" ", strip=True) if results else "no results div"
+            raise ValueError(f"No bin collections found for {postcode}: {message}")
+        return links
+
     def parse_data(self, page: str, **kwargs) -> dict:
 
         user_postcode = kwargs.get("postcode")
@@ -28,13 +43,10 @@ class CouncilClass(AbstractGetBinDataClass):
         session = requests.session()
         session.headers.update({"User-Agent": UA})
         # Make the GET request
-        response = session.get(URI)
+        response = session.get(URI, timeout=30)
         response.raise_for_status()
 
-        soup = BeautifulSoup(response.content, features="html.parser")
-        results = soup.find("div", {"class": "nearest-search-results"})
-        ol = results.find("ol")
-        bin_collections = ol.find_all("a")
+        bin_collections = self.parse_result_links(response.content, user_postcode)
 
         today = datetime.now().strftime("%A")
 
