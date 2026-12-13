@@ -1998,11 +1998,12 @@
     },
     "NottinghamCityCouncil": {
         "LAD24CD": "E06000018",
+        "house_number": "2 Downing Street",
+        "postcode": "NG6 8JU",
         "skip_get_url": true,
-        "uprn": "100031540180",
-        "url": "https://geoserver.nottinghamcity.gov.uk/bincollections2/api/collection/100031540180",
+        "url": "https://www.nottinghamcity.gov.uk/information-for-residents/bin-and-rubbish-collections/check-my-bin-collection-day/",
         "wiki_name": "Nottingham",
-        "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
+        "wiki_note": "Pass your postcode and your house number with the street name (for example \"2 Downing Street\"). It must match the start of your address as the council lists it. There is no UPRN option any more. If none or several addresses match, the error lists them."
     },
     "NuneatonBedworthBoroughCouncil": {
         "LAD24CD": "E07000219",
