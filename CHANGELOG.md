@@ -1,4 +1,12 @@
 =======
+## 0.174.2 (2026-12-14)
+
+### Fix
+
+- **shropshire**: call the council's API over plain HTTP instead of driving a browser
+- **shropshire**: call the council's API over plain HTTP instead of driving a browser
+- **shropshire**: say when the council's search finds no properties for a postcode
+
 ## 0.174.1 (2026-12-13)
 
 ### Fix
