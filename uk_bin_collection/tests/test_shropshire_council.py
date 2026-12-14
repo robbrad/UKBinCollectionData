@@ -115,3 +115,10 @@ def test_legacy_url_gives_reconfigure_message():
 def test_no_inputs_raises():
     with pytest.raises(ValueError, match="postcode and house number"):
         CouncilClass().parse_data("", url="https://bins.shropshire.gov.uk/")
+
+
+def test_a_postcode_the_council_search_does_not_know_says_so():
+    # The council's search returns nothing for some real postcodes (seen for SY4 4FH).
+    # The user must be told the postcode found nothing, not that their house name is wrong.
+    with pytest.raises(ValueError, match="found no properties for postcode SY4 4FH"):
+        choose_property([], None, "Rose Cottage", postcode="SY4 4FH")

@@ -47,7 +47,10 @@ def property_id_from_url(url: str) -> str | None:
 
 
 def choose_property(
-    properties: list[dict], uprn: str | None, house_number: str | None
+    properties: list[dict],
+    uprn: str | None,
+    house_number: str | None,
+    postcode: str = "",
 ) -> dict:
     """
     Pick the one property the user means from the council's search results.
@@ -55,8 +58,16 @@ def choose_property(
     A UPRN is matched exactly. Otherwise the house number or name must match the
     start of the address as a whole word, and exactly one property may match.
 
-    :raises ValueError: if nothing, or more than one property, matches
+    :raises ValueError: if the search found nothing, or nothing or several match
     """
+    if not properties:
+        # Some real postcodes return nothing from the council's search. Say so, rather
+        # than an empty "addresses found" list that reads like a wrong house name.
+        raise ValueError(
+            f"Shropshire's property search found no properties for postcode "
+            f"{postcode}. Check it on https://bins.shropshire.gov.uk/ ; if the council's "
+            "own search finds nothing either, its records do not cover that postcode."
+        )
     if uprn:
         for candidate in properties:
             if str(candidate.get("uprn")) == str(uprn).strip():
@@ -195,7 +206,7 @@ class CouncilClass(AbstractGetBinDataClass):
             )
             if postcode:
                 properties = _search_properties(driver, postcode)
-                chosen = choose_property(properties, uprn, house_number)
+                chosen = choose_property(properties, uprn, house_number, postcode)
                 listed = driver.find_elements(
                     By.CSS_SELECTOR, ".property-address-box p"
                 )
