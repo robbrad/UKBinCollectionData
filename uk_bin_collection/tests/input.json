@@ -2301,9 +2301,8 @@
         "postcode": "SY7 8AQ",
         "skip_get_url": true,
         "url": "https://bins.shropshire.gov.uk/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Shropshire",
-        "wiki_note": "Provide your postcode and house number (or name). Add your UPRN if the house number matches several properties. Alternatively use the new your-collection-days link from bins.shropshire.gov.uk as the URL. The old /property/<UPRN> links no longer work. This parser requires a Selenium webdriver."
+        "wiki_note": "Provide your postcode and house number (or name). Add your UPRN if the house number matches several properties. Alternatively use the new your-collection-days link from bins.shropshire.gov.uk as the URL. The old /property/<UPRN> links no longer work. No Selenium webdriver is needed."
     },
     "SloughBoroughCouncil": {
         "LAD24CD": "E06000039",
