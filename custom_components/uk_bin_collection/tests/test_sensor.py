@@ -124,6 +124,66 @@ def test_process_bin_data_duplicate_bin_types(freezer):
     assert processed_data == expected
 
 
+def test_process_following_bin_data(freezer):
+    """The second upcoming date is returned per bin type, past dates ignored."""
+    freezer.move_to("2023-10-14")
+    data = {
+        "bins": [
+            {"type": "General Waste", "collectionDate": "15/10/2023"},
+            {"type": "General Waste", "collectionDate": "16/10/2023"},
+            {"type": "General Waste", "collectionDate": "16/10/2023"},
+            {"type": "Recycling", "collectionDate": "16/10/2023"},
+            {"type": "Garden Waste", "collectionDate": "13/10/2023"},
+        ]
+    }
+
+    assert HouseholdBinCoordinator.process_following_bin_data(data) == {
+        "General Waste": date(2023, 10, 16),
+        "Recycling": None,
+    }
+
+
+def test_process_following_bin_data_empty():
+    assert HouseholdBinCoordinator.process_following_bin_data({"bins": []}) == {}
+
+
+def test_following_collection_date_sensor():
+    """A dedicated sensor exposes the second collection date for each bin."""
+    coordinator = MagicMock()
+    coordinator.name = "Test Name"
+    coordinator.data = {"General Waste": date(2025, 2, 8)}
+    coordinator.following_collection_dates = {
+        "General Waste": date(2025, 2, 15),
+    }
+
+    entities = create_sensor_entities(coordinator, "test_entry", "{}")
+
+    sensor = next(
+        entity
+        for entity in entities
+        if isinstance(entity, UKBinCollectionAttributeSensor)
+        and entity.name.endswith("Following Collection Date")
+    )
+    assert sensor.state == "15/02/2025"
+    assert sensor.unique_id == "test_entry_General Waste_following_collection_date"
+
+
+def test_following_collection_date_sensor_unknown():
+    coordinator = MagicMock()
+    coordinator.name = "Test Name"
+    coordinator.data = {"General Waste": date(2025, 2, 8)}
+    coordinator.following_collection_dates = {}
+
+    entities = create_sensor_entities(coordinator, "test_entry", "{}")
+    sensor = next(
+        entity
+        for entity in entities
+        if isinstance(entity, UKBinCollectionAttributeSensor)
+        and entity.name.endswith("Following Collection Date")
+    )
+    assert sensor.state == "Unknown"
+
+
 def test_unique_id_uniqueness():
     """Test that each sensor has a unique ID."""
     coordinator = MagicMock()
@@ -1710,10 +1770,10 @@ def test_create_sensor_entities_coordinator_data():
 
     # We expect:
     #   2 main sensors (one per bin type),
-    #   2 * 5 = 10 attribute sensors,
+    #   2 * 6 = 12 attribute sensors,
     #   1 raw JSON sensor,
-    # Total 13 entities.
-    assert len(entities) == 13
+    # Total 15 entities.
+    assert len(entities) == 15
 
     # Check that for "General Waste", the icon from the mapping is used.
     gw_sensor = next(
@@ -1756,8 +1816,8 @@ def test_create_sensor_entities_invalid_icon_json():
     with patch("logging.Logger.warning") as mock_warn:
         entities = create_sensor_entities(coordinator, "test_entry_id", invalid_json)
 
-    # We still get 1 main sensor + 5 attribute sensors + 1 raw sensor => 7 total
-    assert len(entities) == 7
+    # We still get 1 main sensor + 6 attribute sensors + 1 raw sensor => 8 total
+    assert len(entities) == 8
     mock_warn.assert_called_once()
     # e.g. "... Invalid icon_color_mapping JSON: ... Using default settings."
 
@@ -1858,10 +1918,10 @@ def test_create_sensor_entities_full_coverage(hass):
         )
 
     # We get main sensors for 3 bins => 3
-    # Each bin has 5 attribute sensors => 15
+    # Each bin has 6 attribute sensors => 18
     # 1 raw sensor => 1
-    # total => 19
-    assert len(entities) == 19
+    # total => 22
+    assert len(entities) == 22
 
     # Check the warning for invalid JSON was called
     mock_warn.assert_called_once()
@@ -2077,10 +2137,10 @@ def test_create_sensor_entities_coordinator_data():
 
     # Expect:
     #  2 main sensors (one for each bin type)
-    #  2 * 5 = 10 attribute sensors (5 per bin type)
+    #  2 * 6 = 12 attribute sensors (6 per bin type)
     #  1 raw JSON sensor
-    # Total = 2 + 10 + 1 = 13
-    assert len(entities) == 13
+    # Total = 2 + 12 + 1 = 15
+    assert len(entities) == 15
 
     # Verify that the General Waste sensor uses the icon mapping.
     gw_sensor = next(
@@ -2118,8 +2178,8 @@ def test_create_sensor_entities_invalid_icon_json():
     with patch("logging.Logger.warning") as mock_warn:
         entities = create_sensor_entities(coordinator, "test_entry_id", invalid_json)
 
-    # With one bin type we expect: 1 main sensor + 5 attribute sensors + 1 raw sensor = 7 total
-    assert len(entities) == 7
+    # With one bin type we expect: 1 main sensor + 6 attribute sensors + 1 raw sensor = 8 total
+    assert len(entities) == 8
     mock_warn.assert_called_once()
 
 
