@@ -90,10 +90,15 @@ def _matches_postcode(result, postcode):
     return normalise(result.get("name")).endswith(normalise(postcode))
 
 
-def _address_start(paon):
-    """The part of the user's address that a suggestion must start with."""
+def _address_start(paon, candidates):
+    """The part of the user's address that a suggestion must start with.
+
+    Keeps the street when it follows a comma ("Flat 1, 35 Baker Street"), but not
+    the town ("5 Sunnylaw Road, Bridge of Allan"), which suggestions leave out.
+    """
     parts = [p.strip() for p in paon.split(",") if p.strip()]
-    if len(parts) > 1 and re.fullmatch(r"\d+[a-zA-Z]?", parts[0]):
+    streets = {c.get("name", "").split(",")[0].strip().lower() for c in candidates}
+    if len(parts) > 1 and parts[0].lower() not in streets:
         return f"{parts[0]} {parts[1]}"
     return parts[0] if parts else ""
 
@@ -134,7 +139,7 @@ class CouncilClass(AbstractGetBinDataClass):
             try:
                 address = select_unique_address(
                     candidates,
-                    _address_start(user_paon),
+                    _address_start(user_paon, candidates),
                     label=lambda result: result.get("name", ""),
                 )
                 break
