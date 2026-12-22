@@ -139,7 +139,7 @@ def test_bins_without_a_future_dates_block_use_the_next_collection_line():
     assert parse_details(page) == [{"type": "Black", "collectionDate": "21/12/2026"}]
 
 
-def test_falls_back_to_display_page_when_details_request_fails():
+def test_falls_back_to_display_page_when_details_request_fails(caplog):
     with patch(f"{MODULE}.requests.get") as get, patch(f"{MODULE}.check_uprn"):
         get.side_effect = [
             response("", status=403),
@@ -150,6 +150,8 @@ def test_falls_back_to_display_page_when_details_request_fails():
     assert result == {
         "bins": [{"type": "Orange lidded caddy", "collectionDate": "21/12/2026"}]
     }
+    assert "10006516458" not in caplog.text
+    assert "HTTPError" in caplog.text
     assert get.call_count == 2
     assert get.call_args_list[1].args[0] == (
         "https://www.n-kesteven.org.uk/bins/display?uprn=10006516458"

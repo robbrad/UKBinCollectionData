@@ -157,7 +157,11 @@ class CouncilClass(AbstractGetBinDataClass):
             response.raise_for_status()
             bins = parse_details(response.text)
         except requests.RequestException as exc:
-            _LOGGER.warning("No bin details for UPRN %s: %s", uprn, exc)
+            # The exception text includes the request URL, and so the UPRN.
+            _LOGGER.warning(
+                "Could not fetch bin details, using the display page: %s",
+                type(exc).__name__,
+            )
             bins = []
 
         if bins:

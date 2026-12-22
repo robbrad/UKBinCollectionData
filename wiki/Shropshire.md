@@ -48,7 +48,7 @@ Still stuck? Comment on [#2366](https://github.com/robbrad/UKBinCollectionData/i
 ## Command line (not Home Assistant)
 
 ```
-collect_data.py ShropshireCouncil https://bins.shropshire.gov.uk/ -s -p "SY1 1PU" -n "17A"
+uk_bin_collection ShropshireCouncil https://bins.shropshire.gov.uk/ -s -p "SY1 1PU" -n "17A"
 ```
 
 Add `-u <UPRN>` if your house number matches several properties. Or pass the full `.../property-search/<id>/your-collection-days` link from the council site as the URL, with no postcode.

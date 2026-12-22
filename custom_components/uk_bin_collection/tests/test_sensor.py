@@ -168,20 +168,32 @@ def test_following_collection_date_sensor():
     assert sensor.unique_id == "test_entry_General Waste_following_collection_date"
 
 
-def test_following_collection_date_sensor_unknown():
+def test_following_collection_date_sensor_only_with_a_second_date():
     coordinator = MagicMock()
     coordinator.name = "Test Name"
-    coordinator.data = {"General Waste": date(2025, 2, 8)}
-    coordinator.following_collection_dates = {}
+    coordinator.data = {
+        "General Waste": date(2025, 2, 8),
+        "Recycling": date(2025, 2, 9),
+    }
+    coordinator.following_collection_dates = {
+        "General Waste": date(2025, 2, 15),
+        "Recycling": None,
+    }
 
     entities = create_sensor_entities(coordinator, "test_entry", "{}")
-    sensor = next(
+    following = [
         entity
         for entity in entities
-        if isinstance(entity, UKBinCollectionAttributeSensor)
-        and entity.name.endswith("Following Collection Date")
-    )
-    assert sensor.state == "Unknown"
+        if entity.unique_id.endswith("_following_collection_date")
+    ]
+
+    assert [entity.unique_id for entity in following] == [
+        "test_entry_General Waste_following_collection_date"
+    ]
+
+    # The second date can disappear on a later refresh.
+    coordinator.following_collection_dates = {}
+    assert following[0].state == "Unknown"
 
 
 def test_unique_id_uniqueness():

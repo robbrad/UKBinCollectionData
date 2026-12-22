@@ -83,7 +83,16 @@ def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
             "Next Collection Date",
             "Following Collection Date",
         ]
+        following_dates = (
+            getattr(coordinator, "following_collection_dates", {}) or {}
+        )
         for attr in attributes:
+            # Most councils publish only the next date, so this sensor is only
+            # created for bins that have a second one.
+            if attr == "Following Collection Date" and not following_dates.get(
+                bin_type
+            ):
+                continue
             unique_id = f"{device_id}_{attr.lower().replace(' ', '_')}"
             entities.append(
                 UKBinCollectionAttributeSensor(
