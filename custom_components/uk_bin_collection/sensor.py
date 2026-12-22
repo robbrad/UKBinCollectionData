@@ -137,9 +137,7 @@ def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
             "Next Collection Date",
             FOLLOWING_DATE,
         ]
-        following_dates = (
-            getattr(coordinator, "following_collection_dates", {}) or {}
-        )
+        following_dates = getattr(coordinator, "following_collection_dates", {}) or {}
         for attr in attributes:
             # Most councils publish only the next date, so this sensor is only
             # created for bins that have a second one.

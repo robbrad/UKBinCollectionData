@@ -1804,6 +1804,7 @@ from custom_components.uk_bin_collection.sensor import (
 def test_create_sensor_entities_coordinator_data():
     # Set up a coordinator with two bin types.
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     # For example, suppose today is 2025-02-08:
     coordinator.data = {
         "General Waste": date(2025, 2, 8),  # Today
@@ -1817,10 +1818,10 @@ def test_create_sensor_entities_coordinator_data():
 
     # We expect:
     #   2 main sensors (one per bin type),
-    #   2 * 6 = 12 attribute sensors,
+    #   2 * 5 = 10 attribute sensors,
     #   1 raw JSON sensor,
-    # Total 15 entities.
-    assert len(entities) == 15
+    # Total 13 entities.
+    assert len(entities) == 13
 
     # Check that for "General Waste", the icon from the mapping is used.
     gw_sensor = next(
@@ -1854,6 +1855,7 @@ def test_create_sensor_entities_coordinator_data():
 
 def test_create_sensor_entities_invalid_icon_json():
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     coordinator.data = {
         "General Waste": datetime(2025, 2, 10).date(),
     }
@@ -1863,8 +1865,8 @@ def test_create_sensor_entities_invalid_icon_json():
     with patch("logging.Logger.warning") as mock_warn:
         entities = create_sensor_entities(coordinator, "test_entry_id", invalid_json)
 
-    # We still get 1 main sensor + 6 attribute sensors + 1 raw sensor => 8 total
-    assert len(entities) == 8
+    # We still get 1 main sensor + 5 attribute sensors + 1 raw sensor => 7 total
+    assert len(entities) == 7
     mock_warn.assert_called_once()
     # e.g. "... Invalid icon_color_mapping JSON: ... Using default settings."
 
@@ -1950,6 +1952,7 @@ def test_data_sensor_today_tomorrow():
 @freeze_time("2025-02-08")
 def test_create_sensor_entities_full_coverage(hass):
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     coordinator.data = {
         "General Waste": datetime(2025, 2, 8).date(),  # Today
         "Recycling": datetime(2025, 2, 9).date(),  # Tomorrow
@@ -1965,10 +1968,10 @@ def test_create_sensor_entities_full_coverage(hass):
         )
 
     # We get main sensors for 3 bins => 3
-    # Each bin has 6 attribute sensors => 18
+    # Each bin has 5 attribute sensors => 15
     # 1 raw sensor => 1
-    # total => 22
-    assert len(entities) == 22
+    # total => 19
+    assert len(entities) == 19
 
     # Check the warning for invalid JSON was called
     mock_warn.assert_called_once()
@@ -2171,6 +2174,7 @@ def test_data_sensor_unique_id_property():
 def test_create_sensor_entities_coordinator_data():
     """Test that create_sensor_entities returns the correct sensor entities."""
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     # Suppose we have two bin types.
     coordinator.data = {
         "General Waste": date(2025, 2, 8),  # Today
@@ -2184,10 +2188,10 @@ def test_create_sensor_entities_coordinator_data():
 
     # Expect:
     #  2 main sensors (one for each bin type)
-    #  2 * 6 = 12 attribute sensors (6 per bin type)
+    #  2 * 5 = 10 attribute sensors (5 per bin type)
     #  1 raw JSON sensor
-    # Total = 2 + 12 + 1 = 15
-    assert len(entities) == 15
+    # Total = 2 + 10 + 1 = 13
+    assert len(entities) == 13
 
     # Verify that the General Waste sensor uses the icon mapping.
     gw_sensor = next(
@@ -2216,6 +2220,7 @@ def test_create_sensor_entities_coordinator_data():
 def test_create_sensor_entities_invalid_icon_json():
     """Test that create_sensor_entities logs a warning when icon_color_mapping is invalid."""
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     coordinator.data = {
         "General Waste": datetime(2025, 2, 10).date(),
     }
@@ -2225,8 +2230,8 @@ def test_create_sensor_entities_invalid_icon_json():
     with patch("logging.Logger.warning") as mock_warn:
         entities = create_sensor_entities(coordinator, "test_entry_id", invalid_json)
 
-    # With one bin type we expect: 1 main sensor + 6 attribute sensors + 1 raw sensor = 8 total
-    assert len(entities) == 8
+    # With one bin type we expect: 1 main sensor + 5 attribute sensors + 1 raw sensor = 7 total
+    assert len(entities) == 7
     mock_warn.assert_called_once()
 
 
