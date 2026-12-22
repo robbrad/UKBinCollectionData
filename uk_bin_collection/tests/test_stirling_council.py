@@ -26,6 +26,9 @@ SUGGESTIONS = [
     parcel("1a Test Street, Stirling, ZZ1 1AA", "PLACE-D"),
     parcel("7 Test Street, Stirling, ZZ1 1AA", "PLACE-E"),
     parcel("7 Sample Road, Stirling, ZZ1 1AA", "PLACE-F"),
+    parcel("Flat 1 12 Test Street, Stirling, ZZ1 1AA", "PLACE-G"),
+    parcel("Rose Cottage Test Street, Stirling, ZZ1 1AA", "PLACE-H"),
+    parcel("Rose Cottage Sample Road, Stirling, ZZ1 1AA", "PLACE-I"),
 ]
 
 EVENTS = {
@@ -90,14 +93,27 @@ def test_no_address_in_the_postcode_is_an_error():
         ("10 Test Street", "PLACE-C"),
         ("1A Test Street", "PLACE-D"),
         ("7, Sample Road", "PLACE-F"),
+        ("7 Sample Road, Somewhere, ZZ1 1AA", "PLACE-F"),
+        ("Flat 1, 12 Test Street", "PLACE-G"),
+        ("Rose Cottage, Sample Road", "PLACE-I"),
+        ("Rose Cottage Test Street, Somewhere", "PLACE-H"),
     ],
 )
-def test_house_number_picks_exactly_that_address(paon, place_id):
+def test_address_picks_exactly_that_property(paon, place_id):
     _, urls = run(paon=paon, postcode="ZZ1 1AA")
     assert f"/places/{place_id}/" in urls[-1]
 
 
-@pytest.mark.parametrize("paon", ["2 Test Street", "1 Other Street", "1, Other Street"])
+@pytest.mark.parametrize(
+    "paon",
+    [
+        "2 Test Street",
+        "1 Other Street",
+        "1, Other Street",
+        "Flat 1, 99 Test Street",
+        "Rose Cottage, Other Street",
+    ],
+)
 def test_an_unknown_address_never_falls_back_to_a_neighbour(paon):
     with pytest.raises(ValueError, match="No address starting with"):
         run(paon=paon, postcode="ZZ1 1AA")
