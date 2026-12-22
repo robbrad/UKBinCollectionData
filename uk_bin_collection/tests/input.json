@@ -1894,10 +1894,10 @@
         "LAD24CD": "E07000139",
         "skip_get_url": true,
         "uprn": "10006545854",
-        "url": "https://www.n-kesteven.org.uk/bins/display",
-        "wiki_command_url_override": "https://www.n-kesteven.org.uk/bins/display",
+        "url": "https://www.n-kesteven.org.uk/bins/details",
+        "wiki_command_url_override": "https://www.n-kesteven.org.uk/bins/details",
         "wiki_name": "North Kesteven",
-        "wiki_note": "Pass the UPRN in the uprn parameter."
+        "wiki_note": "Pass the UPRN in the uprn parameter. Reports the nearest two collections for each bin."
     },
     "NorthLanarkshireCouncil": {
         "LAD24CD": "S12000050",

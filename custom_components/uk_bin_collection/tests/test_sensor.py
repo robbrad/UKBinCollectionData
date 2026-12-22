@@ -124,6 +124,113 @@ def test_process_bin_data_duplicate_bin_types(freezer):
     assert processed_data == expected
 
 
+def test_process_following_bin_data(freezer):
+    """The second upcoming date is returned per bin type, past dates ignored."""
+    freezer.move_to("2023-10-14")
+    data = {
+        "bins": [
+            {"type": "General Waste", "collectionDate": "15/10/2023"},
+            {"type": "General Waste", "collectionDate": "16/10/2023"},
+            {"type": "General Waste", "collectionDate": "16/10/2023"},
+            {"type": "Recycling", "collectionDate": "16/10/2023"},
+            {"type": "Garden Waste", "collectionDate": "13/10/2023"},
+        ]
+    }
+
+    assert HouseholdBinCoordinator.process_following_bin_data(data) == {
+        "General Waste": date(2023, 10, 16),
+        "Recycling": None,
+    }
+
+
+def test_process_following_bin_data_empty():
+    assert HouseholdBinCoordinator.process_following_bin_data({"bins": []}) == {}
+
+
+def test_following_collection_date_sensor():
+    """A dedicated sensor exposes the second collection date for each bin."""
+    coordinator = MagicMock()
+    coordinator.name = "Test Name"
+    coordinator.data = {"General Waste": date(2025, 2, 8)}
+    coordinator.following_collection_dates = {
+        "General Waste": date(2025, 2, 15),
+    }
+
+    entities = create_sensor_entities(coordinator, "test_entry", "{}")
+
+    sensor = next(
+        entity
+        for entity in entities
+        if isinstance(entity, UKBinCollectionAttributeSensor)
+        and entity.name.endswith("Following Collection Date")
+    )
+    assert sensor.state == "15/02/2025"
+    assert sensor.unique_id == "test_entry_General Waste_following_collection_date"
+
+
+def test_following_collection_date_sensor_only_with_a_second_date():
+    coordinator = MagicMock()
+    coordinator.name = "Test Name"
+    coordinator.data = {
+        "General Waste": date(2025, 2, 8),
+        "Recycling": date(2025, 2, 9),
+    }
+    coordinator.following_collection_dates = {
+        "General Waste": date(2025, 2, 15),
+        "Recycling": None,
+    }
+
+    entities = create_sensor_entities(coordinator, "test_entry", "{}")
+    following = [
+        entity
+        for entity in entities
+        if entity.unique_id.endswith("_following_collection_date")
+    ]
+
+    assert [entity.unique_id for entity in following] == [
+        "test_entry_General Waste_following_collection_date"
+    ]
+
+    # The second date can disappear on a later refresh.
+    coordinator.following_collection_dates = {}
+    assert following[0].state == "Unknown"
+
+
+@pytest.mark.asyncio
+async def test_following_date_sensor_added_when_a_later_refresh_has_one(
+    hass, mock_config_entry
+):
+    coordinator = MagicMock()
+    coordinator.name = "Test Name"
+    coordinator.data = {
+        "General Waste": date(2025, 2, 8),
+        "Recycling": date(2025, 2, 9),
+    }
+    coordinator.following_collection_dates = {"Recycling": date(2025, 2, 23)}
+    hass.data = {DOMAIN: {mock_config_entry.entry_id: {"coordinator": coordinator}}}
+    async_add_entities = Mock()
+
+    await async_setup_entry_sensor(hass, mock_config_entry, async_add_entities)
+    # CoordinatorEntity does not subscribe until added to Home Assistant, so the
+    # only listener is the platform's own.
+    on_refresh = coordinator.async_add_listener.call_args.args[0]
+
+    on_refresh()
+    assert async_add_entities.call_count == 1
+
+    coordinator.following_collection_dates = {
+        "General Waste": date(2025, 2, 15),
+        "Recycling": date(2025, 2, 23),
+    }
+    on_refresh()
+    on_refresh()
+
+    assert async_add_entities.call_count == 2
+    assert [e.unique_id for e in async_add_entities.call_args.args[0]] == [
+        "test_General Waste_following_collection_date"
+    ]
+
+
 def test_unique_id_uniqueness():
     """Test that each sensor has a unique ID."""
     coordinator = MagicMock()
@@ -1697,6 +1804,7 @@ from custom_components.uk_bin_collection.sensor import (
 def test_create_sensor_entities_coordinator_data():
     # Set up a coordinator with two bin types.
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     # For example, suppose today is 2025-02-08:
     coordinator.data = {
         "General Waste": date(2025, 2, 8),  # Today
@@ -1747,6 +1855,7 @@ def test_create_sensor_entities_coordinator_data():
 
 def test_create_sensor_entities_invalid_icon_json():
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     coordinator.data = {
         "General Waste": datetime(2025, 2, 10).date(),
     }
@@ -1843,6 +1952,7 @@ def test_data_sensor_today_tomorrow():
 @freeze_time("2025-02-08")
 def test_create_sensor_entities_full_coverage(hass):
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     coordinator.data = {
         "General Waste": datetime(2025, 2, 8).date(),  # Today
         "Recycling": datetime(2025, 2, 9).date(),  # Tomorrow
@@ -2064,6 +2174,7 @@ def test_data_sensor_unique_id_property():
 def test_create_sensor_entities_coordinator_data():
     """Test that create_sensor_entities returns the correct sensor entities."""
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     # Suppose we have two bin types.
     coordinator.data = {
         "General Waste": date(2025, 2, 8),  # Today
@@ -2109,6 +2220,7 @@ def test_create_sensor_entities_coordinator_data():
 def test_create_sensor_entities_invalid_icon_json():
     """Test that create_sensor_entities logs a warning when icon_color_mapping is invalid."""
     coordinator = MagicMock()
+    coordinator.following_collection_dates = {}
     coordinator.data = {
         "General Waste": datetime(2025, 2, 10).date(),
     }
