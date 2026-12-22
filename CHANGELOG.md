@@ -1,4 +1,13 @@
 =======
+## 0.174.3 (2026-12-22)
+
+### Fix
+
+- address CodeRabbit review comments
+- address review findings in the combined changes
+- show nearest and following North Kesteven collections
+- **Buckinghamshire**: mint the form-engine token per run instead of hardcoding it
+
 ## 0.174.2 (2026-12-14)
 
 ### Fix
