@@ -1,5 +1,6 @@
 import html
 import logging
+import time
 
 from bs4 import BeautifulSoup
 
@@ -13,6 +14,9 @@ COLLECTION_PAGE_URL = (
     f"{BASE_URL}/myservices/recycling-and-rubbish/your-bins/collection"
 )
 ROUNDS_INFORMATION_PATH = "/api/roundsinformation"
+# Home Assistant drops the whole update after 60 seconds by default, so the optional
+# holiday lookup (up to 10 seconds each to connect and to read) must start by now.
+HOLIDAY_LOOKUP_CUTOFF_SECONDS = 30
 # Identifies the "rounds information" widget on the collection page in Lewisham's
 # CMS (Sitecore). The site's JS calls this same endpoint+id to render the
 # schedule text, so we call it directly instead of driving a browser.
@@ -68,6 +72,24 @@ def _parse_revised_days(page_html, today):
     return revised
 
 
+def _fetch_revised_days(today):
+    """
+    Get the revised days from the collection page. They only correct dates, so
+    try once, without retries, and carry on without them if that fails.
+    """
+    try:
+        resp = requests.get(
+            COLLECTION_PAGE_URL,
+            headers={"User-Agent": get_scraper_user_agent()},
+            timeout=10,
+        )
+        resp.raise_for_status()
+    except requests.RequestException as ex:
+        _LOGGER.warning("Could not check Lewisham's revised collection days: %s", ex)
+        return {}
+    return _parse_revised_days(resp.text, today)
+
+
 def _apply_revised_days(collection_date, interval_days, revised, today):
     """
     Correct a scheduled date for holiday changes. Also covers the days on which
@@ -75,7 +97,9 @@ def _apply_revised_days(collection_date, interval_days, revised, today):
     interval between collections (None if unknown).
     """
     if interval_days is None:
-        return revised.get(collection_date, collection_date)
+        actual = revised.get(collection_date, collection_date)
+        # Already collected early, but the next round is unknown: keep the schedule.
+        return actual if actual >= today else collection_date
     interval = timedelta(days=interval_days)
     previous = collection_date - interval
     if previous in revised and previous <= today <= revised[previous]:
@@ -103,6 +127,7 @@ class CouncilClass(AbstractGetBinDataClass):
                 "Could not resolve UPRN. Provide a valid UPRN, e.g. via FindMyAddress."
             )
 
+        started = time.monotonic()
         session = build_retry_session(
             headers={
                 "User-Agent": get_scraper_user_agent(),
@@ -142,22 +167,13 @@ class CouncilClass(AbstractGetBinDataClass):
             raise ValueError("No collection entries found for this UPRN.")
 
         today = datetime.now().date()
-        try:
-            # One short attempt, without the session's retries: Home Assistant gives
-            # the whole update 60 seconds by default, and this page is optional.
-            page_resp = requests.get(
-                COLLECTION_PAGE_URL,
-                headers={"User-Agent": get_scraper_user_agent()},
-                timeout=10,
-            )
-            page_resp.raise_for_status()
-            revised = _parse_revised_days(page_resp.text, today)
-        except requests.RequestException as ex:
-            # The holiday table only corrects dates, so don't lose them all over it.
+        revised = {}
+        if time.monotonic() - started <= HOLIDAY_LOOKUP_CUTOFF_SECONDS:
+            revised = _fetch_revised_days(today)
+        else:
             _LOGGER.warning(
-                "Could not check Lewisham's revised collection days: %s", ex
+                "Skipped Lewisham's revised collection days: the API was too slow"
             )
-            revised = {}
 
         bindata = {"bins": []}
         for strong in strong_tags:
