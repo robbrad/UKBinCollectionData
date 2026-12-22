@@ -43,7 +43,8 @@ def _build_queries(paon, postcode):
             pc_clean = postcode.replace(" ", "")
             pc_resp = requests.get(
                 f"https://api.postcodes.io/postcodes/{pc_clean}",
-                headers=HEADERS, timeout=10,
+                headers=HEADERS,
+                timeout=10,
             )
             if pc_resp.status_code == 200:
                 pc_data = pc_resp.json()
@@ -52,8 +53,14 @@ def _build_queries(paon, postcode):
                     lng = pc_data["result"]["longitude"]
                     rev_resp = requests.get(
                         f"{NOMINATIM_URL}/reverse",
-                        params={"lat": lat, "lon": lng, "format": "json", "addressdetails": 1},
-                        headers=HEADERS, timeout=10,
+                        params={
+                            "lat": lat,
+                            "lon": lng,
+                            "format": "json",
+                            "addressdetails": 1,
+                        },
+                        headers=HEADERS,
+                        timeout=10,
                     )
                     if rev_resp.status_code == 200:
                         addr = rev_resp.json().get("address", {})
@@ -83,6 +90,14 @@ def _matches_postcode(result, postcode):
     return normalise(result.get("name")).endswith(normalise(postcode))
 
 
+def _address_start(paon):
+    """The part of the user's address that a suggestion must start with."""
+    parts = [p.strip() for p in paon.split(",") if p.strip()]
+    if len(parts) > 1 and re.fullmatch(r"\d+[a-zA-Z]?", parts[0]):
+        return f"{parts[0]} {parts[1]}"
+    return parts[0] if parts else ""
+
+
 class CouncilClass(AbstractGetBinDataClass):
 
     def parse_data(self, page: str, **kwargs) -> dict:
@@ -90,37 +105,45 @@ class CouncilClass(AbstractGetBinDataClass):
 
         user_paon = kwargs.get("paon")
         postcode = kwargs.get("postcode")
+        check_paon(user_paon)
 
-        suggest_url = (
-            "https://api.eu.recollect.net/api/areas/StirlingUK/services/waste/address-suggest"
-        )
+        suggest_url = "https://api.eu.recollect.net/api/areas/StirlingUK/services/waste/address-suggest"
 
         queries = _build_queries(user_paon, postcode)
 
-        place_id = None
-        service_id = None
+        address = None
+        candidates = []
+        reason = "Give the house number and street, e.g. '5 Sunnylaw Road'."
         for query in queries:
             params = {"q": query, "locale": "en-GB"}
-            response = requests.get(suggest_url, headers=HEADERS, params=params, timeout=30)
+            response = requests.get(
+                suggest_url, headers=HEADERS, params=params, timeout=30
+            )
             response.raise_for_status()
-            results = response.json()
 
-            for result in results:
-                if (
-                    result.get("type") == "parcel"
-                    and result.get("place_id")
-                    and result.get("service_id")
-                    and _matches_postcode(result, postcode)
-                ):
-                    place_id = result["place_id"]
-                    service_id = result["service_id"]
-                    break
-            if place_id:
+            candidates += [
+                result
+                for result in response.json()
+                if result.get("type") == "parcel"
+                and result.get("place_id")
+                and result.get("service_id")
+                and _matches_postcode(result, postcode)
+            ]
+            if not candidates:
+                continue
+            try:
+                address = select_unique_address(
+                    candidates,
+                    _address_start(user_paon),
+                    label=lambda result: result.get("name", ""),
+                )
                 break
+            except ValueError as e:
+                reason = str(e)
 
-        if not place_id or not service_id:
+        if not address:
             raise ValueError(
-                f"No specific address found for: {user_paon or postcode}. "
+                f"No specific address found for: {user_paon}, {postcode}. {reason} "
                 f"Tried queries: {queries}"
             )
 
@@ -129,8 +152,8 @@ class CouncilClass(AbstractGetBinDataClass):
         before = (now + timedelta(days=60)).strftime("%Y-%m-%d")
 
         events_url = (
-            f"https://api.eu.recollect.net/api/places/{place_id}"
-            f"/services/{service_id}/events"
+            f"https://api.eu.recollect.net/api/places/{address['place_id']}"
+            f"/services/{address['service_id']}/events"
         )
         params = {
             "nomerge": "1",
