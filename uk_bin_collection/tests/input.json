@@ -2527,7 +2527,6 @@
         "postcode": "FK9 4QA",
         "skip_get_url": true,
         "url": "https://www.stirling.gov.uk/bins-and-recycling/bin-collection-dates-search/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Stirling",
         "wiki_note": "Use the full address as it appears on the drop-down on the site when you search by postcode."
     },

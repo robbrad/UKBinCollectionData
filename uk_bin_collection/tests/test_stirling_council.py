@@ -22,6 +22,10 @@ SUGGESTIONS = [
     {"type": "place_qualifier", "name": "ZZ1 1AA", "service_id": 50013},
     parcel("1 Test Street, Stirling, ZZ1 1AA", "PLACE-A"),
     parcel("1 Test Street, Stirling, ZZ2 2BB", "PLACE-B"),
+    parcel("10 Test Street, Stirling, ZZ1 1AA", "PLACE-C"),
+    parcel("1a Test Street, Stirling, ZZ1 1AA", "PLACE-D"),
+    parcel("7 Test Street, Stirling, ZZ1 1AA", "PLACE-E"),
+    parcel("7 Sample Road, Stirling, ZZ1 1AA", "PLACE-F"),
 ]
 
 EVENTS = {
@@ -76,6 +80,38 @@ def test_same_street_in_another_postcode_is_skipped(postcode):
 def test_no_address_in_the_postcode_is_an_error():
     with pytest.raises(ValueError, match="No specific address found"):
         run(paon="1 Test Street", postcode="ZZ3 3CC")
+
+
+@pytest.mark.parametrize(
+    "paon, place_id",
+    [
+        ("1", "PLACE-A"),
+        ("1, TEST STREET, SOMEWHERE, STIRLING, ZZ1 1AA", "PLACE-A"),
+        ("10 Test Street", "PLACE-C"),
+        ("1A Test Street", "PLACE-D"),
+        ("7, Sample Road", "PLACE-F"),
+    ],
+)
+def test_house_number_picks_exactly_that_address(paon, place_id):
+    _, urls = run(paon=paon, postcode="ZZ1 1AA")
+    assert f"/places/{place_id}/" in urls[-1]
+
+
+@pytest.mark.parametrize("paon", ["2 Test Street", "1 Other Street", "1, Other Street"])
+def test_an_unknown_address_never_falls_back_to_a_neighbour(paon):
+    with pytest.raises(ValueError, match="No address starting with"):
+        run(paon=paon, postcode="ZZ1 1AA")
+
+
+def test_an_ambiguous_house_number_is_an_error():
+    with pytest.raises(ValueError, match="matches 2 addresses.*7 Sample Road"):
+        run(paon="7", postcode="ZZ1 1AA")
+
+
+@pytest.mark.parametrize("paon", [None, ""])
+def test_a_missing_house_number_is_an_error(paon):
+    with pytest.raises(ValueError, match="Invalid house number"):
+        run(paon=paon, postcode="ZZ1 1AA")
 
 
 def test_only_pickups_are_returned_in_date_order():
