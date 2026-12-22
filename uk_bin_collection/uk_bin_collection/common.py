@@ -42,7 +42,8 @@ def check_postcode(postcode: str):
         :param postcode: Postcode to parse
     """
     postcode_api_url = "https://api.postcodes.io/postcodes/"
-    postcode_api_response = requests.get(f"{postcode_api_url}{postcode}")
+    # Without a timeout, requests waits forever for a server that stops answering
+    postcode_api_response = requests.get(f"{postcode_api_url}{postcode}", timeout=30)
 
     if postcode_api_response.status_code != 200:
         val_error = json.loads(postcode_api_response.text)
