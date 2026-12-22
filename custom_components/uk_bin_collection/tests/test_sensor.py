@@ -196,6 +196,41 @@ def test_following_collection_date_sensor_only_with_a_second_date():
     assert following[0].state == "Unknown"
 
 
+@pytest.mark.asyncio
+async def test_following_date_sensor_added_when_a_later_refresh_has_one(
+    hass, mock_config_entry
+):
+    coordinator = MagicMock()
+    coordinator.name = "Test Name"
+    coordinator.data = {
+        "General Waste": date(2025, 2, 8),
+        "Recycling": date(2025, 2, 9),
+    }
+    coordinator.following_collection_dates = {"Recycling": date(2025, 2, 23)}
+    hass.data = {DOMAIN: {mock_config_entry.entry_id: {"coordinator": coordinator}}}
+    async_add_entities = Mock()
+
+    await async_setup_entry_sensor(hass, mock_config_entry, async_add_entities)
+    # CoordinatorEntity does not subscribe until added to Home Assistant, so the
+    # only listener is the platform's own.
+    on_refresh = coordinator.async_add_listener.call_args.args[0]
+
+    on_refresh()
+    assert async_add_entities.call_count == 1
+
+    coordinator.following_collection_dates = {
+        "General Waste": date(2025, 2, 15),
+        "Recycling": date(2025, 2, 23),
+    }
+    on_refresh()
+    on_refresh()
+
+    assert async_add_entities.call_count == 2
+    assert [e.unique_id for e in async_add_entities.call_args.args[0]] == [
+        "test_General Waste_following_collection_date"
+    ]
+
+
 def test_unique_id_uniqueness():
     """Test that each sensor has a unique ID."""
     coordinator = MagicMock()

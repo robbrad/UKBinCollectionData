@@ -24,6 +24,11 @@ What you enter must match the **start** of that listing. Capitals don't matter, 
 - **Postcode**, for example `SY1 1PU`
 - **House number**, meaning your number or house name from step 2, for example `17A` or `BRIDGE COTTAGE`
 
+**If Reconfigure shows no Postcode or House number boxes** (your entry was set up with just a link), either:
+
+- remove the entry and add it again as below, or
+- replace the URL with your property's page from the council site: search for your address at [bins.shropshire.gov.uk](https://bins.shropshire.gov.uk/), open it, and copy the link ending `/your-collection-days`.
+
 **If you're setting up from scratch:** choose **Add integration > UK Bin Collection Data**, pick **Shropshire**, and enter the same two fields.
 
 You don't need a Selenium URL or a link. If you entered a Selenium URL earlier, it's ignored.
@@ -38,12 +43,12 @@ Look in *Settings > System > Logs* and filter on `uk_bin_collection`:
 
 | Message | What to do |
 |---|---|
-| *Shropshire's old .../property/<UPRN> links no longer work* | Your entry still has the old setup. Use **Reconfigure** (step 3) and enter your postcode and house number. |
+| *Shropshire's old .../property/<UPRN> links no longer work* | Your entry still has the old setup. Follow step 3. |
 | *No address starting with '...' was found. Addresses found: ...* | The council writes your address differently. Copy the start of your address exactly as it appears in that list. |
 | *'...' matches 2 addresses, so give more of the address* | Several properties start the same way, for example a house and its flats. Enter more of it, such as `FLAT 1, 17 HIGH STREET`. |
 | *Shropshire's property search found no properties for postcode ...* | The council's own search doesn't cover that postcode. Check it on bins.shropshire.gov.uk; if it finds nothing there either, the council's records are missing it. |
 
-Still stuck? Comment on [#2366](https://github.com/robbrad/UKBinCollectionData/issues/2366) with the log message, **removing your postcode and house number** first.
+Still stuck? Comment on [#2366](https://github.com/robbrad/UKBinCollectionData/issues/2366) with the log message, but **first remove your postcode, house number, UPRN and every address the message lists**. The issue is public, and those messages can include your neighbours' addresses.
 
 ## Command line (not Home Assistant)
 

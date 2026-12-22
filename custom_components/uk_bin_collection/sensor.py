@@ -35,6 +35,8 @@ from uk_bin_collection.uk_bin_collection.collect_data import UKBinCollectionApp
 
 _LOGGER = logging.getLogger(__name__)
 
+FOLLOWING_DATE = "Following Collection Date"
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -60,6 +62,58 @@ async def async_setup_entry(
     # Register all sensor entities with Home Assistant
     async_add_entities(entities)
 
+    _add_following_date_sensors_later(
+        config_entry, coordinator, entities, async_add_entities
+    )
+
+
+def _add_following_date_sensors_later(
+    config_entry, coordinator, entities, async_add_entities
+) -> None:
+    """Add a bin's following-date sensor if a later refresh first supplies the date."""
+    # Bins set up without one, for example because a council's detail page was down.
+    waiting = {
+        entity._bin_type: entity
+        for entity in entities
+        if isinstance(entity, UKBinCollectionDataSensor)
+    }
+    for entity in entities:
+        if (
+            isinstance(entity, UKBinCollectionAttributeSensor)
+            and entity._attribute_type == FOLLOWING_DATE
+        ):
+            del waiting[entity._bin_type]
+
+    @callback
+    def add_newly_dated() -> None:
+        following_dates = coordinator.following_collection_dates or {}
+        ready = [bin_type for bin_type in waiting if following_dates.get(bin_type)]
+        if not ready:
+            return
+        new_entities = []
+        for bin_type in ready:
+            main = waiting.pop(bin_type)
+            new_entities.append(
+                _attribute_sensor(
+                    coordinator,
+                    bin_type,
+                    FOLLOWING_DATE,
+                    main._device_id,
+                    main._icon_color_mapping,
+                )
+            )
+        async_add_entities(new_entities)
+
+    config_entry.async_on_unload(coordinator.async_add_listener(add_newly_dated))
+
+
+def _attribute_sensor(coordinator, bin_type, attr, device_id, icon_color_map):
+    """Build one attribute sensor for a bin."""
+    unique_id = f"{device_id}_{attr.lower().replace(' ', '_')}"
+    return UKBinCollectionAttributeSensor(
+        coordinator, bin_type, unique_id, attr, device_id, icon_color_map
+    )
+
 
 def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
     """Create sensor entities based on coordinator data."""
@@ -81,7 +135,7 @@ def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
             "Days Until Collection",
             "Bin Type",
             "Next Collection Date",
-            "Following Collection Date",
+            FOLLOWING_DATE,
         ]
         following_dates = (
             getattr(coordinator, "following_collection_dates", {}) or {}
@@ -89,14 +143,11 @@ def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
         for attr in attributes:
             # Most councils publish only the next date, so this sensor is only
             # created for bins that have a second one.
-            if attr == "Following Collection Date" and not following_dates.get(
-                bin_type
-            ):
+            if attr == FOLLOWING_DATE and not following_dates.get(bin_type):
                 continue
-            unique_id = f"{device_id}_{attr.lower().replace(' ', '_')}"
             entities.append(
-                UKBinCollectionAttributeSensor(
-                    coordinator, bin_type, unique_id, attr, device_id, icon_color_map
+                _attribute_sensor(
+                    coordinator, bin_type, attr, device_id, icon_color_map
                 )
             )
 
