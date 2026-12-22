@@ -23,6 +23,13 @@ def test_check_postcode_invalid():
     assert exc_info.type == ValueError
 
 
+def test_check_postcode_gives_up_on_a_server_that_never_answers():
+    with patch("uk_bin_collection.common.requests.get") as get:
+        get.return_value.status_code = 200
+        assert check_postcode("SW1A 1AA") is True
+    assert get.call_args.kwargs["timeout"] > 0
+
+
 def test_check_paon():
     valid_house_num = "1"
     result = check_paon(valid_house_num)
