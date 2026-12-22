@@ -72,6 +72,17 @@ def _build_queries(paon, postcode):
     return queries
 
 
+def _matches_postcode(result, postcode):
+    """Street names repeat across the area, so check the suggestion's postcode."""
+    if not postcode:
+        return True
+
+    def normalise(value):
+        return re.sub(r"\s+", "", value or "").upper()
+
+    return normalise(result.get("name")).endswith(normalise(postcode))
+
+
 class CouncilClass(AbstractGetBinDataClass):
 
     def parse_data(self, page: str, **kwargs) -> dict:
@@ -87,6 +98,7 @@ class CouncilClass(AbstractGetBinDataClass):
         queries = _build_queries(user_paon, postcode)
 
         place_id = None
+        service_id = None
         for query in queries:
             params = {"q": query, "locale": "en-GB"}
             response = requests.get(suggest_url, headers=HEADERS, params=params, timeout=30)
@@ -94,13 +106,19 @@ class CouncilClass(AbstractGetBinDataClass):
             results = response.json()
 
             for result in results:
-                if result.get("type") == "parcel" and result.get("place_id"):
+                if (
+                    result.get("type") == "parcel"
+                    and result.get("place_id")
+                    and result.get("service_id")
+                    and _matches_postcode(result, postcode)
+                ):
                     place_id = result["place_id"]
+                    service_id = result["service_id"]
                     break
             if place_id:
                 break
 
-        if not place_id:
+        if not place_id or not service_id:
             raise ValueError(
                 f"No specific address found for: {user_paon or postcode}. "
                 f"Tried queries: {queries}"
@@ -111,14 +129,14 @@ class CouncilClass(AbstractGetBinDataClass):
         before = (now + timedelta(days=60)).strftime("%Y-%m-%d")
 
         events_url = (
-            "https://api.eu.recollect.net/api/areas/StirlingUK/services/waste/events"
+            f"https://api.eu.recollect.net/api/places/{place_id}"
+            f"/services/{service_id}/events"
         )
         params = {
             "nomerge": "1",
             "after": after,
             "before": before,
             "locale": "en-GB",
-            "place_id": place_id,
         }
         response = requests.get(events_url, headers=HEADERS, params=params, timeout=30)
         response.raise_for_status()
