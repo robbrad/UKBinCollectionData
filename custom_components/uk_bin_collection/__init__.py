@@ -400,6 +400,7 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
         self.timeout = timeout
 
         self._last_good_data = {}
+        self.following_collection_dates = {}
 
         _LOGGER.debug(
             "%s HouseholdBinCoordinator initialized (timeout=%s, update_interval=%s).",
@@ -426,6 +427,7 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
             _LOGGER.debug("%s JSON response parsed successfully.", LOG_PREFIX)
 
             processed_data = self.process_bin_data(parsed_data)
+            following_data = self.process_following_bin_data(parsed_data)
 
             if not processed_data:
                 _LOGGER.warning(
@@ -438,6 +440,7 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
                     return {}
 
             self._last_good_data = processed_data
+            self.following_collection_dates = following_data
             _LOGGER.debug(
                 "%s Processed %d bin collection entries.",
                 LOG_PREFIX,
@@ -456,6 +459,29 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
         except Exception as exc:
             _LOGGER.exception(f"{LOG_PREFIX} Unexpected error: {exc}")
             raise UpdateFailed(f"Unexpected error: {exc}") from exc
+
+    @staticmethod
+    def _parse_collection_date(collection_date_str: str, bin_type: str, current_date):
+        """Parse a collection date, applying the existing year rollover rule."""
+        try:
+            collection_date = datetime.strptime(collection_date_str, "%d/%m/%Y").date()
+        except (ValueError, TypeError) as exc:
+            _LOGGER.warning(
+                f"{LOG_PREFIX} Invalid date format '{collection_date_str}' for bin type '{bin_type}'. Error: {exc}"
+            )
+            return None
+
+        if (
+            collection_date < current_date
+            and current_date.month == 12
+            and collection_date.month == 1
+        ):
+            collection_date = collection_date.replace(year=current_date.year + 1)
+            _LOGGER.debug(
+                f"{LOG_PREFIX} Corrected rollover year for '{bin_type}' to {collection_date}"
+            )
+
+        return collection_date
 
     @staticmethod
     def process_bin_data(data: dict) -> dict:
@@ -478,25 +504,11 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
                 )
                 continue
 
-            try:
-                collection_date = datetime.strptime(
-                    collection_date_str, "%d/%m/%Y"
-                ).date()
-            except (ValueError, TypeError) as exc:
-                _LOGGER.warning(
-                    f"{LOG_PREFIX} Invalid date format '{collection_date_str}' for bin type '{bin_type}'. Error: {exc}"
-                )
+            collection_date = HouseholdBinCoordinator._parse_collection_date(
+                collection_date_str, bin_type, current_date
+            )
+            if collection_date is None:
                 continue
-
-            if (
-                collection_date < current_date
-                and current_date.month == 12
-                and collection_date.month == 1
-            ):
-                collection_date = collection_date.replace(year=current_date.year + 1)
-                _LOGGER.debug(
-                    f"{LOG_PREFIX} Corrected rollover year for '{bin_type}' to {collection_date}"
-                )
 
             existing_date = next_collection_dates.get(bin_type)
             if collection_date >= current_date and (
@@ -511,3 +523,35 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
             f"{LOG_PREFIX} Final next_collection_dates={next_collection_dates}"
         )
         return next_collection_dates
+
+    @staticmethod
+    def process_following_bin_data(data: dict) -> dict:
+        """Return the second upcoming collection date for each bin type."""
+        current_date = dt_util.now().date()
+        dates_by_type = {}
+
+        for bin_data in data.get("bins", []):
+            bin_type = bin_data.get("type")
+            collection_date_str = bin_data.get("collectionDate")
+            if not bin_type or not collection_date_str:
+                _LOGGER.warning(
+                    f"{LOG_PREFIX} Missing 'type' or 'collectionDate' in bin data: {bin_data}"
+                )
+                continue
+
+            collection_date = HouseholdBinCoordinator._parse_collection_date(
+                collection_date_str, bin_type, current_date
+            )
+            if collection_date is None or collection_date < current_date:
+                continue
+
+            dates_by_type.setdefault(bin_type, set()).add(collection_date)
+
+        following_dates = {
+            bin_type: sorted(dates)[1] if len(dates) > 1 else None
+            for bin_type, dates in dates_by_type.items()
+        }
+        _LOGGER.debug(
+            f"{LOG_PREFIX} Final following_collection_dates={following_dates}"
+        )
+        return following_dates

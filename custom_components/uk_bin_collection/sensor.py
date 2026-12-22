@@ -81,6 +81,7 @@ def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
             "Days Until Collection",
             "Bin Type",
             "Next Collection Date",
+            "Following Collection Date",
         ]
         for attr in attributes:
             unique_id = f"{device_id}_{attr.lower().replace(' ', '_')}"
@@ -306,6 +307,12 @@ class UKBinCollectionAttributeSensor(CoordinatorEntity, SensorEntity):
             return self._bin_type
         elif self._attribute_type == "Next Collection Date":
             bin_date = self.coordinator.data.get(self._bin_type)
+            return bin_date.strftime("%d/%m/%Y") if bin_date else "Unknown"
+        elif self._attribute_type == "Following Collection Date":
+            following_dates = (
+                getattr(self.coordinator, "following_collection_dates", {}) or {}
+            )
+            bin_date = following_dates.get(self._bin_type)
             return bin_date.strftime("%d/%m/%Y") if bin_date else "Unknown"
         elif self._attribute_type == "Next Collection Human Readable":
             return self.calculate_human_readable()
