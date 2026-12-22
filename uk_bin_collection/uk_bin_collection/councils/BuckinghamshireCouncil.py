@@ -31,11 +31,15 @@ PAGE_ID = 52742
 ADDRESS_ITEM_ID = "666224"
 UPRN_ITEM_ID = "666227"
 
-# Sent on the plugin/* calls but not on service/saveqadata, mirroring the
-# council's own site. Appears to be a static per-deployment value rather than
-# anything minted per session - a fresh session with a randomly generated
-# sessionid is accepted alongside it.
-BEARER_TOKEN = "SOcNAeuNQh/A6lmc6dd69Q=="
+# The form engine's token is not a per-deployment constant: the council's own
+# SPA calls gdsv5/util/getAccessToken after its guest login and uses the result
+# as the bearer for every plugin/* call. It reports expireIn 7200, so a
+# hardcoded copy goes stale within two hours - one is minted per run instead.
+TOKEN_REQUEST = {
+    "P_CLIENT_ID": CLIENT_ID,
+    "P_ACCESS_KEY": ACCESS_KEY,
+    "LANG_CODE": "EN",
+}
 
 REQUEST_TIMEOUT = 15
 
@@ -98,6 +102,16 @@ class CouncilClass(AbstractGetBinDataClass):
 
         return json.loads(plaintext_bytes.decode("utf-8"))
 
+    def _fetch_token(self, session) -> str:
+        """Mint a bearer for the plugin/* calls, as the council's own SPA does."""
+        response = session.get(
+            f"{BASE_URL}/util/getAccessToken",
+            headers={"p_parameter": self.encode_body(TOKEN_REQUEST)},
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+        return self.decode_response(response.text)["token"]
+
     def _post_encrypted(self, session, path: str, payload: dict) -> Any:
         response = session.post(
             f"{BASE_URL}/{path}",
@@ -111,17 +125,16 @@ class CouncilClass(AbstractGetBinDataClass):
         response = session.get(
             f"{BASE_URL}/plugin/{name}",
             headers={
-                "authorization": f"Bearer {BEARER_TOKEN}",
+                "authorization": f"Bearer {self._token}",
                 "p_parameter": self.encode_body(payload),
             },
             timeout=REQUEST_TIMEOUT,
         )
         if response.status_code == 401:
             raise ValueError(
-                "Buckinghamshire's form engine rejected the request (401). Since "
-                "Dec 2026 it needs a session token that is only issued after a "
-                "reCAPTCHA 'Continue as a guest' step, which this scraper cannot "
-                "complete."
+                "Buckinghamshire's form engine rejected the token minted by "
+                "util/getAccessToken (401). iTouchVision may have changed how "
+                "it issues tokens."
             )
         response.raise_for_status()
         return self.decode_response(response.text)
@@ -180,6 +193,10 @@ class CouncilClass(AbstractGetBinDataClass):
                 ),
             }
         )
+
+        # Minted per run: the endpoint needs no login and the token expires in
+        # two hours, so there is nothing worth caching between runs.
+        self._token = self._fetch_token(session)
 
         # 1. Submit the UPRN. Only REPORT_UPRN is required - the council's own
         #    site also sends the full address, coordinates and property key, but
