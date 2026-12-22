@@ -99,6 +99,8 @@ def test_no_table_means_no_changes():
         # Unknown frequency: only a direct match is corrected
         (date(2026, 12, 25), None, date(2026, 12, 22), date(2026, 12, 24)),
         (date(2027, 1, 8), None, date(2027, 1, 1), date(2027, 1, 8)),
+        # ... and never to a date that has already passed
+        (date(2026, 12, 25), None, date(2026, 12, 25), date(2026, 12, 25)),
     ],
 )
 def test_apply_revised_days(scheduled, interval, today, expected):
@@ -132,3 +134,20 @@ def test_parse_data_survives_unreadable_page(freezer, caplog):
     freezer.move_to("2026-12-22 10:00:00")
     assert _run(side_effect=requests.ConnectionError("blocked")) == _bins("25/12/2026")
     assert "revised collection days: blocked" in caplog.text
+
+
+def test_parse_data_skips_holiday_lookup_when_api_is_slow(freezer, caplog):
+    freezer.move_to("2026-12-22 10:00:00")
+    session = MagicMock()
+
+    def slow_post(*args, **kwargs):
+        freezer.tick(lew.HOLIDAY_LOOKUP_CUTOFF_SECONDS + 1)
+        return MagicMock(text=ROUNDS)
+
+    session.post.side_effect = slow_post
+    with patch.object(lew, "build_retry_session", return_value=session), patch.object(
+        lew.requests, "get"
+    ) as get:
+        assert lew.CouncilClass().parse_data("", uprn="1") == _bins("25/12/2026")
+    get.assert_not_called()
+    assert "too slow" in caplog.text
