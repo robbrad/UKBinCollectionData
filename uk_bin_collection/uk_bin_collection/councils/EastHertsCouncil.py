@@ -27,7 +27,11 @@ class CouncilClass(AbstractGetBinDataClass):
         response.raise_for_status()
 
         json_data = response.json()
-        collection_data = json_data.get("WasteCollectionDates")
+        collection_data = (
+            json_data.get("WasteCollectionDates")
+            if isinstance(json_data, dict)
+            else None
+        )
         if not isinstance(collection_data, dict):
             raise ValueError("Invalid data returned from East Herts Council API")
 
@@ -39,7 +43,8 @@ class CouncilClass(AbstractGetBinDataClass):
             if not collection_date_str:
                 continue
 
-            bin_type = (container.get("ContainerDescription") or "Unknown Bin").strip()
+            bin_type = (container.get("ContainerDescription") or "").strip()
+            bin_type = bin_type or "Unknown Bin"
             collection_date = datetime.fromisoformat(collection_date_str)
 
             bindata["bins"].append(
