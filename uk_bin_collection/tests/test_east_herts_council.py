@@ -62,3 +62,24 @@ def test_empty_collections_raise_value_error():
     }
     with pytest.raises(ValueError, match="returned no collections"):
         _run_with(empty_payload)
+
+
+def test_whitespace_description_falls_back_to_unknown_bin():
+    payload = {
+        "WasteCollectionDates": {
+            "Container1CollectionDetails": {
+                "ContainerDescription": "   ",
+                "CollectionDate": "2027-01-13T00:00:00",
+            }
+        }
+    }
+    result, _ = _run_with(payload)
+    assert result["bins"] == [
+        {"type": "Unknown Bin", "collectionDate": "13/01/2027"},
+    ]
+
+
+@pytest.mark.parametrize("malformed_root", [None, [], "error"])
+def test_non_dict_root_raises_value_error(malformed_root):
+    with pytest.raises(ValueError, match="Invalid data returned"):
+        _run_with(malformed_root)
