@@ -1,13 +1,11 @@
-import time
+from datetime import datetime
 
 import requests
-from dateutil.relativedelta import relativedelta
 
-from uk_bin_collection.uk_bin_collection.common import *
+from uk_bin_collection.uk_bin_collection.common import check_uprn, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 
-# import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -16,91 +14,45 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        # Make a BS4 object
         uprn = kwargs.get("uprn")
-        # usrn = kwargs.get("paon")
         check_uprn(uprn)
-        # check_usrn(usrn)
         bindata = {"bins": []}
 
-        # uprn = uprn.zfill(12)
+        api_url = (
+            "https://apps.cloud9technologies.com/eastherts/citizenmobile/"
+            f"openapi/wastecollections/{uprn}"
+        )
 
-        SESSION_URL = "https://eastherts-self.achieveservice.com/authapi/isauthenticated?uri=https%253A%252F%252Feastherts-self.achieveservice.com%252FAchieveForms%252F%253Fmode%253Dfill%2526consentMessage%253Dyes%2526form_uri%253Dsandbox-publish%253A%252F%252FAF-Process-98782935-6101-4962-9a55-5923e76057b6%252FAF-Stage-dcd0ec18-dfb4-496a-a266-bd8fadaa28a7%252Fdefinition.json%2526process%253D1%2526process_uri%253Dsandbox-processes%253A%252F%252FAF-Process-98782935-6101-4962-9a55-5923e76057b6%2526process_id%253DAF-Process-98782935-6101-4962-9a55-5923e76057b6&hostname=eastherts-self.achieveservice.com&withCredentials=true"
+        response = requests.get(api_url, timeout=30)
+        response.raise_for_status()
 
-        API_URL = "https://eastherts-self.achieveservice.com/apibroker/runLookup"
+        json_data = response.json()
+        collection_data = json_data.get("WasteCollectionDates")
+        if not isinstance(collection_data, dict):
+            raise ValueError("Invalid data returned from East Herts Council API")
 
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "*/*",
-            "User-Agent": "Mozilla/5.0",
-            "X-Requested-With": "XMLHttpRequest",
-            "Referer": "https://eastherts-self.achieveservice.com/fillform/?iframe_id=fillform-frame-1&db_id=",
-        }
-        s = requests.session()
-        r = s.get(SESSION_URL)
-        r.raise_for_status()
-        session_data = r.json()
-        sid = session_data["auth-session"]
-        params = {
-            # unix_timestamp
-            "_": str(int(time.time() * 1000)),
-            "sid": sid,
-        }
+        for key, container in collection_data.items():
+            if not key.startswith("Container") or not isinstance(container, dict):
+                continue
 
-        params = {
-            "id": "6accfd6441228",
-            "repeat_against": "",
-            "noRetry": "true",
-            "getOnlyTokens": "undefined",
-            "log_id": "",
-            "app_name": "AF-Renderer::Self",
-            # unix_timestamp
-            "_": str(int(time.time() * 1000)),
-            "sid": sid,
-        }
+            collection_date_str = container.get("CollectionDate")
+            if not collection_date_str:
+                continue
 
-        data = {
-            "formValues": {
-                "Collection Days": {
-                    "inputUPRN": {
-                        "value": uprn,
-                    }
-                },
-            }
-        }
+            bin_type = (container.get("ContainerDescription") or "Unknown Bin").strip()
+            collection_date = datetime.fromisoformat(collection_date_str)
 
-        r = s.post(API_URL, json=data, headers=headers, params=params)
-        r.raise_for_status()
-
-        data = r.json()
-        # A retired lookup id still answers 200, with only an error message.
-        if "error" in data:
-            raise ValueError(f"East Herts Council lookup failed: {data['error']}")
-        rows_data = data["integration"]["transformed"]["rows_data"]["0"]
-        if not isinstance(rows_data, dict):
-            raise ValueError("Invalid data returned from API")
-
-        # Extract each service's relevant details for the bin schedule
-        for key, value in rows_data.items():
-            if key.endswith("NextDate"):
-                # Skip empty date values
-                if not value or not value.strip():
-                    continue
-                BinType = key.replace("NextDate", "ServiceName")
-                for key2, value2 in rows_data.items():
-                    if key2 == BinType:
-                        BinType = value2.strip()
-                next_collection = datetime.strptime(
-                    remove_ordinal_indicator_from_date_string(value), "%A %d %B"
-                ).replace(year=datetime.now().year)
-                if datetime.now().month == 12 and next_collection.month == 1:
-                    next_collection = next_collection + relativedelta(years=1)
-
-                dict_data = {
-                    "type": BinType,
-                    "collectionDate": next_collection.strftime(date_format),
+            bindata["bins"].append(
+                {
+                    "type": bin_type,
+                    "collectionDate": collection_date.strftime(date_format),
                 }
-                bindata["bins"].append(dict_data)
+            )
+
+        if not bindata["bins"]:
+            raise ValueError(
+                f"East Herts Council API returned no collections for UPRN {uprn}."
+            )
 
         bindata["bins"].sort(
             key=lambda bin_: datetime.strptime(bin_["collectionDate"], date_format)
