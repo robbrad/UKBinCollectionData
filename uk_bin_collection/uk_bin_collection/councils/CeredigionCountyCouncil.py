@@ -164,14 +164,12 @@ class CouncilClass(AbstractGetBinDataClass):
                         continue
 
                     _, day, month = match.groups()
-                    year = (
-                        datetime.now().year
-                    )  # You could enhance this to calculate the correct year if needed
+                    year = datetime.now().year
                     full_date = f"{day} {month} {year}"
 
-                    collection_date = datetime.strptime(full_date, "%d %B %Y").strftime(
-                        date_format
-                    )
+                    collection_date = get_nearest_occurrence_from_day_month(
+                        datetime.strptime(full_date, "%d %B %Y")
+                    ).strftime(date_format)
 
                     # Now get all bin types in the sibling image blocks
                     bin_image_blocks = panel.find_next_siblings(
