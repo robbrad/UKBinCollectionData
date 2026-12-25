@@ -84,16 +84,20 @@ class CouncilClass(AbstractGetBinDataClass):
             raise ValueError("Either postcode or property ID (as UPRN) required")
 
         property_id = property_id.zfill(8)
-        year = datetime.today().year
-
-        url = f"https://bindayfinder.moray.gov.uk/cal_{year}_view.php?id={property_id}"
-        response = requests.get(url, timeout=30)
-
-        if response.status_code != 200:
-            return bindata
-
-        soup = BeautifulSoup(response.text, "html.parser")
         today = datetime.today().date()
+        month_containers = []
+
+        # Each calendar page covers one year, so late December needs the next one too
+        for year in (today.year, today.year + 1):
+            url = f"https://bindayfinder.moray.gov.uk/cal_{year}_view.php?id={property_id}"
+            response = requests.get(url, timeout=30)
+
+            if response.status_code != 200:
+                break
+
+            soup = BeautifulSoup(response.text, "html.parser")
+            for container in soup.find_all("div", class_="month-container"):
+                month_containers.append((year, container))
 
         month_names = [
             "January",
@@ -110,7 +114,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "December",
         ]
 
-        for month_container in soup.find_all("div", class_="month-container"):
+        for year, month_container in month_containers:
             header = month_container.find("div", class_="month-header")
             if not header or not header.find("h2"):
                 continue
