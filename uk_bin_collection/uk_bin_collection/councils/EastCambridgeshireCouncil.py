@@ -1,4 +1,5 @@
 from bs4 import BeautifulSoup
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -24,7 +25,7 @@ class CouncilClass(AbstractGetBinDataClass):
         )  # The default query on the council website gives 6 weeks
 
         requests.packages.urllib3.disable_warnings()
-        s = requests.Session()
+        s = AchieveFormsSession()
         s.headers.update(
             {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"

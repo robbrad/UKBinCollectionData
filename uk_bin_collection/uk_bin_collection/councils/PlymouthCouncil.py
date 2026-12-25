@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -31,7 +32,7 @@ class CouncilClass(AbstractGetBinDataClass):
         check_uprn(user_uprn)
         bindata = {"bins": []}
 
-        s = requests.session()
+        s = AchieveFormsSession()
         r = s.get(SESSION_URL, timeout=REQUEST_TIMEOUT)
         r.raise_for_status()
         session_data = r.json()
