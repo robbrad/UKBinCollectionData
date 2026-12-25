@@ -1,3 +1,5 @@
+import base64
+import json
 """Unit tests for Great Yarmouth's address and results parsing.
 
 The council's iCM form is posted over plain HTTP (curl_cffi), since the final
@@ -14,6 +16,7 @@ from uk_bin_collection.uk_bin_collection.councils.GreatYarmouthBoroughCouncil im
     address_for_uprn,
     parse_collection_date,
     parse_collections,
+    selected_address_variables,
 )
 
 RESULTS_PAGE = """
@@ -77,3 +80,23 @@ def test_address_is_found_by_exact_uprn():
 def test_unknown_uprn_raises():
     with pytest.raises(ValueError, match="found 0"):
         address_for_uprn(ADDRESSES, "1009083479")
+
+
+def test_selected_address_is_sent_in_the_form_variables():
+    page = {
+        "ALcurrentUPRN": {"value": "", "scope": "SERVERCLIENTWITHUPDATE"},
+        "_READYFAIL": {"value": "No UPRN", "scope": "SERVERCLIENT"},
+    }
+    encoded = base64.b64encode(json.dumps(page).encode()).decode()
+    sent = selected_address_variables(
+        f'var FORMSerializedVariables = "{encoded}";', "NR31 7EB", ADDRESSES[0]
+    )
+    variables = json.loads(base64.b64decode(sent))
+    assert variables["ALcurrentUPRN"]["value"] == ADDRESSES[0]["uprn"]
+    assert variables["ALcurrentRecord"]["value"] == ADDRESSES[0]
+    assert "_READYFAIL" not in variables
+
+
+def test_results_for_no_address_raise():
+    with pytest.raises(ValueError, match="did not recognise the address"):
+        parse_collections("<h2>Waste collections scheduled for :</h2>", date(2026, 12, 20))
