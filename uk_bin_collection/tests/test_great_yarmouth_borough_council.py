@@ -1,5 +1,3 @@
-import base64
-import json
 """Unit tests for Great Yarmouth's address and results parsing.
 
 The council's iCM form is posted over plain HTTP (curl_cffi), since the final
@@ -8,6 +6,8 @@ results page gives dates with no year ("Tuesday  1 December"), so the year has
 to be inferred. Fixtures are cut down from the live page.
 """
 
+import base64
+import json
 from datetime import date
 
 import pytest
