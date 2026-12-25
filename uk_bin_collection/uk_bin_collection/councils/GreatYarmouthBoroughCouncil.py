@@ -18,7 +18,6 @@ FORM_PREFIX = "WASTECOLLECTIONCALENDARV2_ADDRESS"
 REQUEST_TIMEOUT_SECONDS = 90
 
 BIN_TYPES = {
-    "bulky": "Bulky Collection",
     "green": "Recycling",
     "black": "General Waste",
     "brown": "Garden Waste",
@@ -89,6 +88,8 @@ def parse_collections(html: str, today: date) -> dict:
             detail.select_one("b").get_text(strip=True), today
         )
         description = detail.get_text(separator=" ", strip=True).lower()
+        if "available for a bulky" in description:
+            continue  # a slot the resident could book, not a collection
         alt_text = (image.get("alt", "") if image else "").lower()
         for key, name in BIN_TYPES.items():
             if key in alt_text or key in description:
