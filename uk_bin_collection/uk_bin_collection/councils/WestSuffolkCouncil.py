@@ -82,7 +82,9 @@ class CouncilClass(AbstractGetBinDataClass):
 
                     # Parse the date
                     next_collection = date_parse(collection_date)
-                    next_collection = next_collection.replace(year=datetime.now().year)
+                    next_collection = get_nearest_occurrence_from_day_month(
+                        next_collection
+                    )
 
                     dict_data = {
                         "type": bin_name_clean,
