@@ -1721,13 +1721,12 @@
     },
     "MidUlsterDistrictCouncil": {
         "LAD24CD": "N09000009",
-        "house_number": "20 HILLHEAD, STEWARTSTOWN, BT71 5HY",
+        "house_number": "20",
         "postcode": "BT71 5HY",
         "skip_get_url": true,
         "url": "https://www.midulstercouncil.org",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Mid Ulster",
-        "wiki_note": "Pass the full address of the house postcode as displayed on the site. This parser requires a Selenium webdriver."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If several addresses match, add the street and town, for example \"1 Hillhead, Stewartstown\". A UPRN also works."
     },
     "MiddlesbroughCouncil": {
         "LAD24CD": "E06000002",
