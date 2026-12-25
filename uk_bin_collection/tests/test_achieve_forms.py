@@ -1,0 +1,53 @@
+from unittest.mock import MagicMock, patch
+
+import pytest
+import requests
+
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
+
+HOST = "https://council-self.achieveservice.com"
+AUTH = (
+    f"{HOST}/authapi/isauthenticated?uri=https%253A%252F%252Fcouncil-self.achieveservice.com"
+    "%252Fservice%252FBins&hostname=council-self.achieveservice.com&withCredentials=true"
+)
+FORM = (
+    '{"form_uri":"sandbox-publish:\\/\\/AF-Process-1\\/AF-Stage-2\\/definition.json",'
+    '"lookupLoadTicket":"ticket"}'
+)
+
+
+def run(page):
+    calls = []
+
+    def fake(self, method, url, **kwargs):
+        calls.append((method, url, kwargs.get("params")))
+        response = MagicMock(text=page)
+        response.json.return_value = {"lookupContextToken": "token"}
+        return response
+
+    with patch.object(requests.Session, "request", fake):
+        session = AchieveFormsSession()
+        session.get(AUTH)
+        for _ in range(2):
+            session.post(f"{HOST}/apibroker/runLookup", params={"id": "1", "sid": "s"})
+    return calls
+
+
+def test_lookup_carries_the_form_token():
+    calls = run(FORM)
+    assert calls[1][1] == f"{HOST}/service/Bins"
+    assert calls[2][1] == f"{HOST}/apibroker/issueContextToken"
+    assert calls[2][2] == {
+        "ctxType": "form",
+        "uri": "sandbox-publish://AF-Process-1/AF-Stage-2/definition.json",
+        "lookupLoadTicket": "ticket",
+        "sid": "s",
+    }
+    lookups = [c for c in calls if c[1].endswith("runLookup")]
+    assert [c[2]["lookupContextToken"] for c in lookups] == ["token", "token"]
+    assert len(calls) == 5  # the token is fetched once
+
+
+def test_closed_forms_say_so():
+    with pytest.raises(ValueError, match="closed at the moment"):
+        run("<h1>Online forms and payments unavailable</h1>")

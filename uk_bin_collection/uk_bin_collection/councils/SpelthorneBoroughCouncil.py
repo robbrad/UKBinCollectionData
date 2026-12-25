@@ -1,8 +1,8 @@
 import time
 
-import requests
 from dateutil.relativedelta import relativedelta
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -34,7 +34,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "X-Requested-With": "XMLHttpRequest",
             "Referer": "https://spelthorne-self.achieveservice.com/fillform/?iframe_id=fillform-frame-1&db_id=",
         }
-        s = requests.session()
+        s = AchieveFormsSession()
         r = s.get(SESSION_URL)
         r.raise_for_status()
         session_data = r.json()

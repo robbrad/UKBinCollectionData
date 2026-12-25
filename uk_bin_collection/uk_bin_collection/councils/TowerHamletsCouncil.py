@@ -2,8 +2,8 @@ import re
 import time
 from datetime import datetime, timedelta
 
-import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -27,7 +27,7 @@ class AchieveFormsSession:
     """Calls the form's server-side lookups directly, without a browser."""
 
     def __init__(self):
-        self.session = requests.Session()
+        self.session = AchieveFormsSession()
         self.session.headers["User-Agent"] = USER_AGENT
         form_uri = (
             f"https://{HOST}/AchieveForms/?mode=fill&consentMessage=yes"
