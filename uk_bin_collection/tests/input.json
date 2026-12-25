@@ -3113,5 +3113,14 @@
         "url": "https://waste-api.york.gov.uk/api/Collections/GetBinCollectionDataForUprn/",
         "wiki_name": "York",
         "wiki_note": "Provide your UPRN."
+    },
+    "PendleBoroughCouncil": {
+        "LAD24CD": "E07000122",
+        "house_number": "60A",
+        "postcode": "BB8 0AD",
+        "skip_get_url": true,
+        "url": "https://www.pendle.gov.uk",
+        "wiki_name": "Pendle",
+        "wiki_note": "Pass the postcode and house number (or name)."
     }
 }
