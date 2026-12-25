@@ -16,6 +16,7 @@ class CouncilClass(AbstractGetBinDataClass):
         user_postcode = kwargs.get("postcode")
         user_paon = kwargs.get("paon")
         check_postcode(user_postcode)
+        check_paon(user_paon)
 
         base_url = "https://www.clacks.gov.uk"
         headers = {
@@ -33,23 +34,11 @@ class CouncilClass(AbstractGetBinDataClass):
         if not links:
             raise ValueError("No addresses found for postcode")
 
-        # Step 2: Find matching address
-        address_url = None
-        if user_paon:
-            for link in links:
-                text = link.get_text(strip=True)
-                if text.lower().startswith(user_paon.lower()):
-                    address_url = base_url + link["href"]
-                    break
-            if not address_url:
-                for link in links:
-                    text = link.get_text(strip=True)
-                    if user_paon.lower() in text.lower():
-                        address_url = base_url + link["href"]
-                        break
-
-        if not address_url:
-            address_url = base_url + links[0]["href"]
+        # Step 2: Find the one matching address
+        link = select_unique_address(
+            links, user_paon, label=lambda option: option.get_text(" ", strip=True)
+        )
+        address_url = base_url + link["href"]
 
         # Step 3: Get property page and extract iCal URLs
         response = requests.get(address_url, headers=headers, timeout=30)

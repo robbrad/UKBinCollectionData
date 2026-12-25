@@ -587,10 +587,13 @@
         "wiki_note": "Chorley needs to be passed both a Postcode & UPRN to work. Find this on [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "ClackmannanshireCouncil": {
-        "postcode": "FK10 1EB",
+        "LAD24CD": "S12000005",
+        "house_number": "1",
+        "postcode": "FK10 3SL",
         "skip_get_url": true,
         "url": "https://www.clacks.gov.uk",
-        "wiki_name": "Clackmannanshire"
+        "wiki_name": "Clackmannanshire",
+        "wiki_note": "Pass the postcode and house number (or name)."
     },
     "CneSiarCouncil": {
         "house_number": "1",
