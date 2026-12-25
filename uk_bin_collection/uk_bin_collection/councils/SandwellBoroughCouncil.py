@@ -10,6 +10,13 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 
 logger = logging.getLogger(__name__)
 
+# The lookups give the usual day, not the one the council moves it to at Christmas.
+# These are the changes published at https://www.sandwell.gov.uk/christmasbins
+HOLIDAY_CHANGES = {
+    "25/12/2026": "27/12/2026",
+    "01/01/2027": "03/01/2027",
+}
+
 
 # import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
@@ -19,6 +26,7 @@ class CouncilClass(AbstractGetBinDataClass):
     implementation.
     """
 
+    PAGE_URL = "https://my.sandwell.gov.uk/en/AchieveForms/?form_uri=sandbox-publish://AF-Process-ebaa26a2-393c-4a3c-84f5-e61564192a8a/AF-Stage-e4c2cb32-db55-4ff5-845c-8b27f87346c4/definition.json&redirectlink=/en&cancelRedirectLink=/en&consentMessage=yes"
     SESSION_URL = "https://my.sandwell.gov.uk/authapi/isauthenticated?uri=https%253A%252F%252Fmy.sandwell.gov.uk%252Fen%252F..."
     API_URL = "https://my.sandwell.gov.uk/apibroker/runLookup"
     HEADERS = {
@@ -50,13 +58,22 @@ class CouncilClass(AbstractGetBinDataClass):
         check_uprn(user_uprn)
         bindata = {"bins": []}
 
-        session = AchieveFormsSession()
+        session = AchieveFormsSession(page_url=self.PAGE_URL)
         # Establish a session and grab the session ID
         r = session.get(self.SESSION_URL)
         r.raise_for_status()
         session_data = r.json()
         sid = session_data["auth-session"]
         timestamp = str(int(time.time() * 1000))
+
+        # A collection moved off a holiday is still to come after its usual day, so ask
+        # from the usual day until the new one has passed
+        today = datetime.today().date()
+        from_date = today
+        for usual, moved in HOLIDAY_CHANGES.items():
+            usual_date = datetime.strptime(usual, date_format).date()
+            if usual_date <= today <= datetime.strptime(moved, date_format).date():
+                from_date = usual_date
 
         payload = {
             "formValues": {
@@ -65,7 +82,7 @@ class CouncilClass(AbstractGetBinDataClass):
                         "value": user_uprn,
                     },
                     "NextCollectionFromDate": {
-                        "value": datetime.today().strftime("%Y-%m-%d")
+                        "value": from_date.strftime("%Y-%m-%d")
                     },
                 },
             },
@@ -105,6 +122,9 @@ class CouncilClass(AbstractGetBinDataClass):
                             "Date key '%s' missing in row: %s", date_key, row
                         )
                         continue
+                    date = HOLIDAY_CHANGES.get(date, date)
+                    if datetime.strptime(date, date_format).date() < today:
+                        continue
 
                     for bin_type in bin_types:
                         bindata["bins"].append(
@@ -117,6 +137,12 @@ class CouncilClass(AbstractGetBinDataClass):
             except (KeyError, ValueError, TypeError) as e:
                 logger.warning("Unexpected structure in response: %s", e)
                 continue
+
+        if not bindata["bins"]:
+            raise ValueError(f"No upcoming collections found for UPRN {user_uprn}")
+        bindata["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
 
         logger.info("Parsed bins: %s", bindata["bins"])
         return bindata

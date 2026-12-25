@@ -1955,7 +1955,6 @@
         "skip_get_url": true,
         "uprn": "10001179576",
         "url": "https://www.northwarks.gov.uk",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "North Warwickshire",
         "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },

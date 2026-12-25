@@ -31,7 +31,9 @@ class CouncilClass(AbstractGetBinDataClass):
             "X-Requested-With": "XMLHttpRequest",
             "Referer": "https://nwarks-ss.achieveservice.com/fillform/?iframe_id=fillform-frame-1&db_id=",
         }
-        s = AchieveFormsSession()
+        s = AchieveFormsSession(
+            page_url="https://nwarks-ss.achieveservice.com/service/Waste_Collection_Calendar"
+        )
         r = s.get(SESSION_URL)
         r.raise_for_status()
         session_data = r.json()
