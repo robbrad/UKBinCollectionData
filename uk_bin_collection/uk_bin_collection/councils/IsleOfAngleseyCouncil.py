@@ -1,5 +1,6 @@
 import logging
 import requests
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import (
     check_postcode,
     check_uprn,
@@ -31,7 +32,7 @@ class CouncilClass(AbstractGetBinDataClass):
         Calls the superclass initializer, creates a requests.Session assigned to self._session, and sets self._have_session to False to indicate that an authenticated session has not yet been established.
         """
         super().__init__()
-        self._session = requests.Session()
+        self._session = AchieveFormsSession()
         self._have_session = False
 
     def _initialise_session(self) -> None:

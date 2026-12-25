@@ -4,6 +4,7 @@ from datetime import datetime
 
 import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -49,7 +50,7 @@ class CouncilClass(AbstractGetBinDataClass):
         check_uprn(user_uprn)
         bindata = {"bins": []}
 
-        session = requests.session()
+        session = AchieveFormsSession()
         # Establish a session and grab the session ID
         r = session.get(self.SESSION_URL)
         r.raise_for_status()
