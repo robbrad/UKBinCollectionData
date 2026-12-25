@@ -12,7 +12,7 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 # iTouchVision iApp. The React front end at iapp.itouchvision.com calls these
 # JSON endpoints with an AES-CBC encrypted query in the P_PARAMETER header and
 # returns an AES-CBC encrypted hex body. Key/IV are static in the public JS
-# bundle (same values as NewportCityCouncil; iTouchVision rotated them in Dec 2026).
+# bundle. They changed in December 2026: if decrypting fails, check the bundle again.
 API_URL = "https://itouchvision.app/portal/itouchvision/"
 HYNDBURN_UUID = "FEBA68993831481FD81B2E605364D00A8DC017A4"
 KEY_HEX = "4D40685668637B6E4D48472D44705223392F6F7C6D29407D4774577C435E5456"
@@ -84,9 +84,8 @@ class CouncilClass(AbstractGetBinDataClass):
         council_id = client["P_COUNCIL_ID"]
 
         if not user_uprn:
-            if not user_postcode:
-                raise ValueError("A UPRN or postcode must be provided")
             check_postcode(user_postcode)
+            check_paon(user_paon)
             addresses = self._call(
                 session,
                 "kmbd/address",
@@ -99,17 +98,9 @@ class CouncilClass(AbstractGetBinDataClass):
             ).get("ADDRESS", [])
             if not addresses:
                 raise ValueError(f"No addresses found for postcode {user_postcode}")
-            if user_paon:
-                user_uprn = select_unique_address(
-                    addresses, user_paon, label=lambda a: a["FULL_ADDRESS"]
-                )["UPRN"]
-            elif len(addresses) == 1:
-                user_uprn = addresses[0]["UPRN"]
-            else:
-                raise ValueError(
-                    "Multiple addresses found for this postcode, so a house number is needed: "
-                    + "; ".join(a["FULL_ADDRESS"] for a in addresses[:10])
-                )
+            user_uprn = select_unique_address(
+                addresses, user_paon, label=lambda address: address["FULL_ADDRESS"]
+            )["UPRN"]
 
         check_uprn(str(user_uprn))
 
