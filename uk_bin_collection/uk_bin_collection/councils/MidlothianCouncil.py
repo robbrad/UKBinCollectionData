@@ -1,151 +1,143 @@
-import re
 import time
-from datetime import datetime
 
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import Select, WebDriverWait
-from selenium.webdriver.support import expected_conditions as EC
-
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+HOST = "https://my.midlothian.gov.uk"
+FORM_URL = f"{HOST}/service/Bin_Collection_Dates"
+
+# The lookups the form runs, in order
+ADDRESS_LOOKUP = "68f7a2ca3325e"
+COLLECTIONS_LOOKUP = "69948bdca6012"
+
+DAYS_AHEAD = 60
+
+BIN_TYPES = {
+    "Residual Collection Service": "General waste",
+    "Recycling Collection Service": "Recycling",
+    "Food Collection Service": "Food waste",
+    "Garden Collection Service": "Garden waste",
+    "Glass Collection Service": "Glass",
+    "Card Collection Service": "Cardboard",
+}
+
+# The lookup gives the usual dates only. These are the festive changes published at
+# https://www.midlothian.gov.uk/info/1054/bins_and_recycling/372/festive_waste_and_recycling
+# On these dates a bin goes out on the date given here. A bin that is not listed is not
+# collected, or the council does not say, so it is left out.
+FESTIVE_CHANGES = {
+    "25/12/2026": {"General waste": "27/12/2026", "Food waste": "27/12/2026"},
+    "28/12/2026": {"General waste": "28/12/2026", "Cardboard": "28/12/2026"},
+    "01/01/2027": {"Cardboard": "03/01/2027", "Food waste": "03/01/2027"},
+    "04/01/2027": {"General waste": "04/01/2027", "Cardboard": "04/01/2027"},
+}
 
 
 class CouncilClass(AbstractGetBinDataClass):
     """
-    Midlothian Council — Granicus / MyMidlothian self-service portal.
-
-    The bin collection service is now a "fillform" iframe at
-    my.midlothian.gov.uk. Typing a postcode auto-populates the
-    #listAddress dropdown, and selecting an address auto-fills the
-    per-bin date fields (dateCard, dateFood, dateGarden, dateGlass,
-    dateRecycling, dateResidual). No submit step needed.
+    Concrete classes have to implement all abstract operations of the
+    base class. They can also override some operations with a default
+    implementation.
     """
 
-    START_URL = "https://my.midlothian.gov.uk/service/Bin_Collection_Dates"
-    IFRAME_ID = "fillform-frame-1"
-
-    # Field id -> human-readable bin type
-    DATE_FIELDS = {
-        "dateResidual": "General waste",
-        "dateRecycling": "Recycling",
-        "dateFood": "Food waste",
-        "dateGarden": "Garden waste",
-        "dateGlass": "Glass",
-        "dateCard": "Cardboard",
-    }
+    def run_lookup(self, session, sid, lookup_id, values):
+        """Run one of the form's lookups and return its rows."""
+        response = session.post(
+            f"{HOST}/apibroker/runLookup",
+            params={
+                "id": lookup_id,
+                "repeat_against": "",
+                "noRetry": "false",
+                "getOnlyTokens": "undefined",
+                "log_id": "",
+                "app_name": "AF-Renderer::Self",
+                "_": str(int(time.time() * 1000)),
+                "sid": sid,
+            },
+            json={
+                "formValues": {
+                    "Section 1": {k: {"value": v} for k, v in values.items()}
+                }
+            },
+            headers={"X-Requested-With": "XMLHttpRequest"},
+            timeout=30,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if result.get("status") != "done":
+            raise ValueError(
+                f"Midlothian lookup failed: {result.get('error') or result}"
+            )
+        return result["integration"]["transformed"]["rows_data"] or {}
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        house_identifier = (kwargs.get("paon") or kwargs.get("number") or "").strip()
+        # UPRN if given, otherwise resolve it from postcode + house number
+        user_uprn = kwargs.get("uprn")
         user_postcode = kwargs.get("postcode")
-        web_driver = kwargs.get("web_driver")
-        headless = kwargs.get("headless")
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
+        if not user_uprn:
+            check_postcode(user_postcode)
+            check_paon(user_paon)
 
-        if not house_identifier:
-            raise ValueError("Midlothian requires a house identifier (-n / --number)")
-        if not user_postcode:
-            raise ValueError("Midlothian requires a postcode (-p / --postcode)")
+        session = AchieveFormsSession(FORM_URL)
+        response = session.get(
+            f"{HOST}/authapi/isauthenticated",
+            params={
+                "uri": FORM_URL,
+                "hostname": HOST.split("//")[1],
+                "withCredentials": "true",
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        sid = response.json()["auth-session"]
 
-        check_postcode(user_postcode)
-
-        driver = None
-        try:
-            # Prefer the stealth driver where a display exists. It used to be
-            # forced non-headless, which made Chrome exit at start-up on a
-            # machine with no display ("SessionNotCreatedException"); without
-            # a display create_webdriver now falls back to the ordinary driver
-            # and honours `headless` (the fillform iframe loads fine headless).
-            driver = create_webdriver(
-                web_driver, headless, None, __name__, stealth=True
+        if not user_uprn:
+            addresses = self.run_lookup(
+                session, sid, ADDRESS_LOOKUP, {"postcode": user_postcode}
             )
-            driver.get(self.START_URL)
+            if not addresses:
+                raise ValueError(f"No addresses found for postcode {user_postcode}")
+            user_uprn = select_unique_address(
+                list(addresses.items()), user_paon, label=lambda a: a[1]["display"]
+            )[0]
+        check_uprn(user_uprn)
 
-            iframe = WebDriverWait(driver, 30).until(
-                EC.presence_of_element_located((By.ID, self.IFRAME_ID))
-            )
-            driver.switch_to.frame(iframe)
+        # A collection moved off a holiday is still to come after its usual day, so ask
+        # from the usual day until the new one has passed
+        today = datetime.now()
+        from_date = today
+        for usual, changes in FESTIVE_CHANGES.items():
+            usual_date = datetime.strptime(usual, date_format)
+            last = max(datetime.strptime(d, date_format) for d in changes.values())
+            if usual_date.date() <= today.date() <= last.date():
+                from_date = usual_date
+        rows = self.run_lookup(
+            session,
+            sid,
+            COLLECTIONS_LOOKUP,
+            {
+                "uprn": str(user_uprn),
+                "UPRN": str(user_uprn),
+                "fromDate": from_date.strftime("%Y-%m-%d"),
+                "toDate": (today + timedelta(days=DAYS_AHEAD)).strftime("%Y-%m-%d"),
+            },
+        )
 
-            postcode_input = WebDriverWait(driver, 30).until(
-                EC.element_to_be_clickable((By.ID, "postcode"))
-            )
-            # The postcode field is clickable/enabled well before the form's
-            # own JS finishes attaching its address-lookup handlers - typing
-            # into it too early leaves #listAddress never populated (#2212).
-            # There's no reliable DOM signal for "handlers attached", so
-            # give the form a moment to finish initialising.
-            time.sleep(2)
-            postcode_input.clear()
-            postcode_input.send_keys(user_postcode)
+        data = {"bins": []}
+        for row in rows.values():
+            bin_type = BIN_TYPES.get(row["Service"], row["Service"])
+            date = row["Date"].split()[0]
+            if date in FESTIVE_CHANGES:
+                date = FESTIVE_CHANGES[date].get(bin_type)
+            if not date or datetime.strptime(date, date_format).date() < today.date():
+                continue
+            data["bins"].append({"type": bin_type, "collectionDate": date})
 
-            def dropdown_populated(d):
-                try:
-                    sel = d.find_element(By.ID, "listAddress")
-                    return len(sel.find_elements(By.TAG_NAME, "option")) > 1
-                except Exception:
-                    return False
-
-            WebDriverWait(driver, 30).until(dropdown_populated)
-
-            select = Select(driver.find_element(By.ID, "listAddress"))
-            target = self.pick_address_text(
-                [opt.text for opt in select.options], house_identifier
-            )
-            select.select_by_visible_text(target)
-
-            # Give the form time to pull the per-bin dates down.
-            WebDriverWait(driver, 30).until(
-                lambda d: (
-                    d.find_element(By.ID, "dateResidual").get_attribute("value")
-                    or d.find_element(By.ID, "dateRecycling").get_attribute("value")
-                    or d.find_element(By.ID, "dateFood").get_attribute("value")
-                )
-            )
-            time.sleep(1)
-
-            bins = []
-            for field_id, bin_type in self.DATE_FIELDS.items():
-                try:
-                    value = driver.find_element(By.ID, field_id).get_attribute("value")
-                except Exception:
-                    continue
-                if not value:
-                    continue
-                raw = value.strip()
-                try:
-                    parsed = datetime.strptime(raw, "%d/%m/%Y")
-                except ValueError:
-                    continue
-                bins.append(
-                    {
-                        "type": bin_type,
-                        "collectionDate": parsed.strftime(date_format),
-                    }
-                )
-
-            bins.sort(key=lambda x: datetime.strptime(x["collectionDate"], date_format))
-            return {"bins": bins}
-
-        finally:
-            if driver:
-                driver.quit()
-
-    @staticmethod
-    def pick_address_text(option_texts, house_identifier):
-        """Return the one option starting with house_identifier as a whole word.
-
-        Raises ValueError when none, or more than one, option matches.
-        """
-        wanted = re.escape(house_identifier.strip().upper())
-        pattern = re.compile(rf"^{wanted}(?![A-Z0-9])")
-        matches = [
-            text.strip()
-            for text in option_texts
-            if text.strip()
-            and not text.strip().lower().startswith("select")
-            and pattern.match(text.strip().upper())
-        ]
-        if len(matches) != 1:
-            raise ValueError(
-                f"Expected exactly one address starting with '{house_identifier}', "
-                f"found {len(matches)}: {matches or [t.strip() for t in option_texts]}"
-            )
-        return matches[0]
+        if not data["bins"]:
+            raise ValueError(f"No upcoming collections found for UPRN {user_uprn}")
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
+        return data
