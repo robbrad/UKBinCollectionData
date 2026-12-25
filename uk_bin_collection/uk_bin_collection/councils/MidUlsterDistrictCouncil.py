@@ -100,9 +100,9 @@ class CouncilClass(AbstractGetBinDataClass):
                     date_text = date_span.text.strip()
                     current_year = datetime.now().year
                     full_date = f"{date_text} {current_year}"  # e.g., "18 Apr 2025"
-                    collection_date = datetime.strptime(full_date, "%d %b %Y").strftime(
-                        date_format
-                    )
+                    collection_date = get_nearest_occurrence_from_day_month(
+                        datetime.strptime(full_date, "%d %b %Y")
+                    ).strftime(date_format)
                 else:
                     collection_date = None
             except Exception as e:

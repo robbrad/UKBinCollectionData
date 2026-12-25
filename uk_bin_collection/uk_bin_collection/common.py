@@ -303,6 +303,21 @@ def get_next_occurrence_from_day_month(date: datetime) -> datetime:
     return date
 
 
+def get_nearest_occurrence_from_day_month(date: datetime) -> datetime:
+    """
+    Sets the year on a date that was published without one, picking whichever of
+    last, this or next year puts it closest to today.
+    """
+    today = datetime.now()
+    candidates = []
+    for year in (today.year - 1, today.year, today.year + 1):
+        try:
+            candidates.append(date.replace(year=year))
+        except ValueError:
+            continue  # 29 February outside a leap year
+    return min(candidates, key=lambda candidate: abs(candidate - today))
+
+
 def remove_alpha_characters(input_string: str) -> str:
     return "".join(c for c in input_string if c.isdigit() or c == " ")
 
