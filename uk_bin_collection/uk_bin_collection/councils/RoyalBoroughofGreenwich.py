@@ -102,32 +102,39 @@ class CouncilClass(AbstractGetBinDataClass):
             if table:
                 rows = table.find("tbody").find_all("tr")
                 for row in rows:
-                    original_collection_date = row.find_all("td")[0].get_text(
-                        strip=True
-                    )
-                    original_collection_date = re.findall(
-                        r"\w+ \d+ \w+", original_collection_date
-                    )[0]
-                    original_collection_date = datetime.strptime(
-                        original_collection_date, "%A %d %B"
-                    )
+                    try:
+                        original_collection_date = row.find_all("td")[0].get_text(
+                            strip=True
+                        )
+                        original_collection_date = re.findall(
+                            r"\w+ \d+ \w+", original_collection_date
+                        )[0]
+                        original_collection_date = datetime.strptime(
+                            original_collection_date, "%A %d %B"
+                        )
 
-                    original_collection_date = self._set_year_from_month(original_collection_date)
+                        original_collection_date = self._set_year_from_month(original_collection_date)
 
-                    new_collection_date = row.find_all("td")[1].get_text(strip=True)
-                    # Unaffected days are listed as "No change" rather than a date
-                    if new_collection_date.lower() == "no change":
-                        continue
-                    new_collection_date = new_collection_date.replace(
-                        " (bank holiday)", ""
-                    )
-                    new_collection_date = datetime.strptime(
-                        new_collection_date, "%A %d %B"
-                    )
-                    # Handle the case where the new collection date is in the next year
-                    new_collection_date = self._set_year_from_month(new_collection_date)
+                        new_collection_date = row.find_all("td")[1].get_text(strip=True)
+                        # Unaffected days are listed as "No change" rather than a date
+                        if new_collection_date.lower() == "no change":
+                            continue
+                        new_collection_date = new_collection_date.replace(
+                            " (bank holiday)", ""
+                        )
+                        new_collection_date = datetime.strptime(
+                            new_collection_date, "%A %d %B"
+                        )
+                        # Handle the case where the new collection date is in the next year
+                        new_collection_date = self._set_year_from_month(new_collection_date)
 
-                    holiday_dict[original_collection_date] = new_collection_date
+                        holiday_dict[original_collection_date] = new_collection_date
+                    except (AttributeError, IndexError, ValueError) as e:
+                        # One unreadable row must not lose the other revised dates
+                        logger.warning(
+                            "Skipping unreadable bank holiday row "
+                            f"'{row.get_text(' ', strip=True)}': {e}"
+                        )
         except (
             requests.exceptions.RequestException,
             AttributeError,
