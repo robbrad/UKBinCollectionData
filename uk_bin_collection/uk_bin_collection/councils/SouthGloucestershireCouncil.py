@@ -7,7 +7,8 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 def format_bin_data(key: str, date: datetime):
     formatted_date = date.strftime(date_format)
     servicename = key.get("hso_servicename")
-    print(servicename)
+    if not servicename:
+        return None
     if re.match(r"^Recycl", servicename) is not None:
         return [ ("Recycling", formatted_date) ]
     elif re.match(r"^Refuse", servicename) is not None:
@@ -16,8 +17,13 @@ def format_bin_data(key: str, date: datetime):
         return [("Garden Waste (Green Bin)", formatted_date)]
     elif re.match(r"^Food", servicename) is not None:
         return [("Food Waste", formatted_date)]
+    elif re.match(r"^AHP", servicename) is not None:
+        # Absorbent hygiene products (nappies, incontinence products): purple sacks
+        return [("Absorbent Hygiene Products (Purple Sacks)", formatted_date)]
     else:
-        return None
+        # Any other service the council has dated (e.g. a new or subscription service):
+        # keep it under the council's own name rather than silently dropping it.
+        return [(servicename, formatted_date)]
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -60,7 +66,6 @@ class CouncilClass(AbstractGetBinDataClass):
         data = {"bins": []}
         collection_tuple = []
         for collection in collection_data:
-            print(collection)
             item = collection.get('hso_nextcollection')
 
             if not item:
