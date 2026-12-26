@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import requests
@@ -8,6 +9,7 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 
 DIRECTORY_SEARCH = "https://www.edinburgh.gov.uk/directory/search"
 DIRECTORY_RECORD = "https://www.edinburgh.gov.uk/directory-record"
+LIVE_CALENDAR_URL = "https://edinburgh.bartecmunicipal.com/PublicDashboard"
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 
 logger = logging.getLogger(__name__)
@@ -25,6 +27,14 @@ CALENDAR_CODES = {
     "Sat": "Saturday",
     "Sun": "Sunday",
 }
+
+
+class MissingCalendarCode(ValueError):
+    """The street's directory record has no calendar code.
+
+    Streets on box or sack collections are published with a "Box collection day"
+    instead, and their glass and recycling fall in alternate weeks, so the fixed
+    rota below cannot describe them."""
 
 
 def _extract_street_from_paon(paon):
@@ -215,7 +225,9 @@ def _get_three_bins(street_name):
 
     calendar_code = _get_calendar_code(best_url)
     if not calendar_code:
-        raise ValueError(f"No calendar code found for '{street_name}' at {best_url}")
+        raise MissingCalendarCode(
+            f"No calendar code found for '{street_name}' at {best_url}"
+        )
 
     day_name, week_index = _parse_calendar_code(calendar_code)
     if not day_name:
@@ -269,12 +281,123 @@ def _get_garden_bin(street_name):
     return garden_start, garden_offset_day, GARDEN_WINTER_BREAKS
 
 
+def _get_csrf_token(html):
+    """Read the anti-forgery token the live calendar needs with every search."""
+    token = BeautifulSoup(html, "html.parser").find(
+        "input", {"name": "__RequestVerificationToken"}
+    )
+    if not token or not token.get("value"):
+        raise ValueError("Could not find the form token on Edinburgh's live calendar")
+    return token["value"]
+
+
+def _extract_records(html, key):
+    """Return the first list of objects containing `key` that is embedded in the
+    page's scripts as isJson([...]), or an empty list."""
+    decoder = json.JSONDecoder()
+    for match in re.finditer(r"DataUtil\.parse\.isJson\(\s*(?=\[)", html):
+        try:
+            records, _ = decoder.raw_decode(html, match.end())
+        except json.JSONDecodeError:
+            continue
+        if records and isinstance(records[0], dict) and key in records[0]:
+            return records
+    return []
+
+
+def _normalise_uprn(value):
+    """UPRNs arrive as floats from the calendar (906271387.0) and may be typed with
+    leading zeros."""
+    try:
+        return str(int(float(value)))
+    except (TypeError, ValueError):
+        return ""
+
+
+def _select_premises(addresses, uprn, paon):
+    """Pick the UPRN to look up: an exact UPRN match, otherwise the only address
+    that starts with the house number or name."""
+    uprns = [_normalise_uprn(address.get("UPRN")) for address in addresses]
+    if uprn:
+        wanted = _normalise_uprn(uprn)
+        if wanted in uprns:
+            return wanted
+        raise ValueError(f"UPRN {uprn} was not found at this postcode")
+
+    pattern = re.compile(rf"{re.escape((paon or '').strip())}\b", re.IGNORECASE)
+    matches = [
+        found
+        for found, address in zip(uprns, addresses)
+        if paon and pattern.match(str(address.get("Premises", "")).strip())
+    ]
+    if len(matches) != 1:
+        raise ValueError(
+            f"{len(matches)} addresses match '{paon}' at this postcode. "
+            "Provide a UPRN to choose one."
+        )
+    return matches[0]
+
+
+def _get_live_bins(postcode, uprn, paon):
+    """Read the collections for one address from the council's live calendar."""
+    session = requests.Session()
+    session.headers.update(HEADERS)
+    page = session.get(LIVE_CALENDAR_URL, timeout=30)
+    page.raise_for_status()
+
+    def submit(handler, **fields):
+        resp = session.post(
+            LIVE_CALENDAR_URL,
+            params={"handler": handler},
+            data={
+                "SelectedPostcode": postcode,
+                "__RequestVerificationToken": _get_csrf_token(page.text),
+                **fields,
+            },
+            timeout=30,
+        )
+        resp.raise_for_status()
+        return resp
+
+    page = submit("SearchPostcode")
+    addresses = _extract_records(page.text, "UPRN")
+    if not addresses:
+        raise ValueError(f"No Edinburgh addresses found for postcode {postcode}")
+
+    page = submit(
+        "SelectPrem", SelectedPremises=_select_premises(addresses, uprn, paon)
+    )
+    events = _extract_records(page.text, "Subject")
+    if not events:
+        raise ValueError("No collections are published for this address")
+
+    collections = sorted(
+        {
+            (datetime.strptime(event["StartTime"][:10], "%Y-%m-%d"), event["Subject"])
+            for event in events
+        }
+    )
+    # The calendar also lists the last few months of completed collections.
+    today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    return {
+        "bins": [
+            {"type": subject, "collectionDate": day.strftime(date_format)}
+            for day, subject in collections
+            if day >= today
+        ]
+    }
+
+
 class CouncilClass(AbstractGetBinDataClass):
 
     def parse_data(self, page: str, **kwargs) -> dict:
         user_postcode = kwargs.get("postcode")
         user_paon = kwargs.get("paon")
+        user_uprn = kwargs.get("uprn")
         check_postcode(user_postcode)
+
+        if user_uprn:
+            return _get_live_bins(user_postcode, user_uprn, user_paon)
 
         street_name = _resolve_street(user_postcode, user_paon)
         if not street_name:
@@ -282,9 +405,12 @@ class CouncilClass(AbstractGetBinDataClass):
                 f"Could not resolve street name for {user_paon}, {user_postcode}"
             )
 
-        recycling_start, glass_start, refuse_start, three_offset_days = _get_three_bins(
-            street_name
-        )
+        try:
+            recycling_start, glass_start, refuse_start, three_offset_days = (
+                _get_three_bins(street_name)
+            )
+        except MissingCalendarCode:
+            return _get_live_bins(user_postcode, user_uprn, user_paon)
         food_offset_day = _get_food_bin(street_name)
         garden_start, garden_offset_day, winter_breaks = _get_garden_bin(street_name)
 

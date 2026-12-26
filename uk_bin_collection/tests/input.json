@@ -926,9 +926,10 @@
         "house_number": "157",
         "postcode": "EH10 4AX",
         "skip_get_url": true,
+        "uprn": "906271387",
         "url": "https://www.edinburgh.gov.uk",
         "wiki_name": "City of Edinburgh",
-        "wiki_note": "Provide your postcode and house number (or street name). The scraper resolves your collection schedule automatically via the Edinburgh directory."
+        "wiki_note": "Provide your UPRN, postcode and house number. The UPRN is used to read your collections, including holiday changes, from the council's live calendar."
     },
     "ElmbridgeBoroughCouncil": {
         "LAD24CD": "E07000207",
