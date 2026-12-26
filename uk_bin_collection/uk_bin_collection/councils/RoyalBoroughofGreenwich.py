@@ -115,6 +115,9 @@ class CouncilClass(AbstractGetBinDataClass):
                     original_collection_date = self._set_year_from_month(original_collection_date)
 
                     new_collection_date = row.find_all("td")[1].get_text(strip=True)
+                    # Unaffected days are listed as "No change" rather than a date
+                    if new_collection_date.lower() == "no change":
+                        continue
                     new_collection_date = new_collection_date.replace(
                         " (bank holiday)", ""
                     )
