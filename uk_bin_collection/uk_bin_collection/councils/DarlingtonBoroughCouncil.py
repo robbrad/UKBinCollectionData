@@ -1,5 +1,3 @@
-import re
-
 from bs4 import BeautifulSoup
 
 from uk_bin_collection.uk_bin_collection.common import *
@@ -54,7 +52,7 @@ class CouncilClass(AbstractGetBinDataClass):
             bin_date = bin_date_tag.text.strip()
 
             # Remove any extra text from the date "(Today)", "(Tomorrow)"
-            cleaned_bin_date = re.sub(r"\s*\(.*?\)", "", bin_date).strip()
+            cleaned_bin_date = remove_bracketed_text(bin_date)
 
             next_binfo = {
                 "type": bin_type,

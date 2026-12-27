@@ -161,6 +161,16 @@ def remove_ordinal_indicator_from_date_string(date_string: str) -> str:
     return re.compile(ord_day_pattern).sub("", date_string)
 
 
+def remove_bracketed_text(text: str) -> str:
+    """
+    Remove any text in round brackets, along with the whitespace before it.
+    Councils often add notes to dates, such as "(BH)", "(*)" or "(Today)".
+    E.g. Monday 28 December (BH) -> Monday 28 December
+    :rtype: str
+    """
+    return re.sub(r"\s*\([^()]*\)", "", text).strip()
+
+
 def parse_header(raw_header: str) -> dict:
     """
     Parses a header string and returns one that can be useful

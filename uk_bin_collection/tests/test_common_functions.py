@@ -223,6 +223,26 @@ def test_remove_ordinal_indicator_from_date_string_bad():
     assert result != "June 12th 2022"
 
 
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Monday 28 December", "Monday 28 December"),
+        ("Monday 28 December (BH)", "Monday 28 December"),
+        ("Monday 28 December (*)", "Monday 28 December"),
+        ("Monday 28 December(BH)", "Monday 28 December"),
+        ("Monday 28 December (BH) (*)", "Monday 28 December"),
+        ("Monday (BH) 28 December", "Monday 28 December"),
+        ("Monday 28 December (was Friday 25)", "Monday 28 December"),
+        (" Monday 28 December (BH) ", "Monday 28 December"),
+        # An unclosed bracket isn't a note we understand, so leave it alone
+        ("Monday 28 December (BH", "Monday 28 December (BH"),
+        ("", ""),
+    ],
+)
+def test_remove_bracketed_text(text, expected):
+    assert remove_bracketed_text(text) == expected
+
+
 def test_get_weekday_dates_in_period():
     now = datetime(2023, 2, 25, 7, 7, 17, 748661)
     result = get_weekday_dates_in_period(now, 5, 7)
