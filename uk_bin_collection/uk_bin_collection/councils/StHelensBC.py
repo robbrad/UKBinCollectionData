@@ -78,10 +78,10 @@ class CouncilClass(AbstractGetBinDataClass):
                 )
             ).click()
 
-            # Wait for the collections table to appear
-            WebDriverWait(driver, 10).until(
+            # Wait for the dates themselves: the box around them is on every page of the form
+            WebDriverWait(driver, 30).until(
                 EC.presence_of_element_located(
-                    (By.ID, "RESIDENTCOLLECTIONDATES__FIELDS_OUTER")
+                    (By.CSS_SELECTOR, "#RESIDENTCOLLECTIONDATES__FIELDS_OUTER td")
                 )
             )
 
