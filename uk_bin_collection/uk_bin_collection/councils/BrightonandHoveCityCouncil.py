@@ -106,9 +106,10 @@ class CouncilClass(AbstractGetBinDataClass):
 
             submit_btn.send_keys(Keys.ENTER)
 
-            results = wait.until(
-                EC.presence_of_element_located(
-                    (By.XPATH, f'//div[contains(@class,"mx-name-listView1")]')
+            # The list is on the page before its rows are, so wait for the dates
+            wait.until(
+                EC.text_to_be_present_in_element(
+                    (By.CSS_SELECTOR, ".mx-name-listView1 .mx-name-text29"), " 20"
                 )
             )
 
