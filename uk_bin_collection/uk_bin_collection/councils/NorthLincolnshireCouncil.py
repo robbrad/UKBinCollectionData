@@ -47,7 +47,8 @@ class CouncilClass(AbstractGetBinDataClass):
                     "collectionDate": get_next_occurrence_from_day_month(
                         datetime.strptime(
                             remove_ordinal_indicator_from_date_string(
-                                c["BinCollectionDate"].replace(" (*)", "").strip())
+                                remove_bracketed_text(c["BinCollectionDate"])
+                            )
                             + " "
                             + datetime.now().strftime("%Y"),
                             "%A %d %B %Y",
