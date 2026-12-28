@@ -2754,6 +2754,15 @@
         "wiki_name": "Tower Hamlets",
         "wiki_note": "Provide your UPRN, or your postcode and house number or name (-n). No web driver is needed."
     },
+    "TraffordCouncil": {
+        "LAD24CD": "E08000009",
+        "house_number": "43",
+        "postcode": "M41 6QX",
+        "skip_get_url": true,
+        "url": "https://apps.trafford.gov.uk/bincollections/",
+        "wiki_name": "Trafford",
+        "wiki_note": "Pass the postcode and house number (or name)."
+    },
     "TunbridgeWellsCouncil": {
         "LAD24CD": "E07000116",
         "skip_get_url": true,
