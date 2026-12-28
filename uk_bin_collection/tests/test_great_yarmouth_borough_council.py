@@ -99,4 +99,6 @@ def test_selected_address_is_sent_in_the_form_variables():
 
 def test_results_for_no_address_raise():
     with pytest.raises(ValueError, match="did not recognise the address"):
-        parse_collections("<h2>Waste collections scheduled for :</h2>", date(2026, 12, 20))
+        parse_collections(
+            "<h2>Waste collections scheduled for :</h2>", date(2026, 12, 20)
+        )

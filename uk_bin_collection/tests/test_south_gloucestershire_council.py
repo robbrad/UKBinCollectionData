@@ -4,7 +4,9 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from uk_bin_collection.uk_bin_collection.councils import SouthGloucestershireCouncil as sg
+from uk_bin_collection.uk_bin_collection.councils import (
+    SouthGloucestershireCouncil as sg,
+)
 
 FAKE_UPRN = "100000000000"
 

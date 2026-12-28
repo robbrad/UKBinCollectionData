@@ -113,7 +113,9 @@ class CouncilClass(AbstractGetBinDataClass):
                             original_collection_date, "%A %d %B"
                         )
 
-                        original_collection_date = self._set_year_from_month(original_collection_date)
+                        original_collection_date = self._set_year_from_month(
+                            original_collection_date
+                        )
 
                         new_collection_date = row.find_all("td")[1].get_text(strip=True)
                         # Unaffected days are listed as "No change" rather than a date
@@ -126,7 +128,9 @@ class CouncilClass(AbstractGetBinDataClass):
                             new_collection_date, "%A %d %B"
                         )
                         # Handle the case where the new collection date is in the next year
-                        new_collection_date = self._set_year_from_month(new_collection_date)
+                        new_collection_date = self._set_year_from_month(
+                            new_collection_date
+                        )
 
                         holiday_dict[original_collection_date] = new_collection_date
                     except (AttributeError, IndexError, ValueError) as e:

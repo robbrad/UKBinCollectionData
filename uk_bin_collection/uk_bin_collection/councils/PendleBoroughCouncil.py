@@ -169,9 +169,7 @@ class CouncilClass(AbstractGetBinDataClass):
         columns = {}
         for name, word in headings.items():
             line = [w for w in words if abs(w["top"] - word["top"]) < 3]
-            following = [
-                h["x0"] for h in headings.values() if h["x0"] > word["x0"]
-            ]
+            following = [h["x0"] for h in headings.values() if h["x0"] > word["x0"]]
             limit = min(following, default=page.width)
             right = max(w["x1"] for w in line if word["x0"] <= w["x0"] < limit)
             columns[name] = (word["x0"] + right) / 2
@@ -184,8 +182,7 @@ class CouncilClass(AbstractGetBinDataClass):
             year = [
                 w
                 for w in row
-                if re.fullmatch(r"20\d\d", w["text"])
-                and 0 < w["x0"] - word["x0"] < 60
+                if re.fullmatch(r"20\d\d", w["text"]) and 0 < w["x0"] - word["x0"] < 60
             ]
             if not month or not year:
                 continue

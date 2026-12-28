@@ -96,7 +96,9 @@ class CouncilClass(AbstractGetBinDataClass):
 
         if transformed:
             rows_data_raw = transformed.get("rows_data")
-            rows_data = rows_data_raw.get("0") if isinstance(rows_data_raw, dict) else None
+            rows_data = (
+                rows_data_raw.get("0") if isinstance(rows_data_raw, dict) else None
+            )
             xml_data = transformed.get("xml_data")
 
         # Try legacy JSON rows_data format first
@@ -112,10 +114,12 @@ class CouncilClass(AbstractGetBinDataClass):
                     )
                     if datetime.now().month == 12 and next_collection.month == 1:
                         next_collection = next_collection + relativedelta(years=1)
-                    bindata["bins"].append({
-                        "type": BinType,
-                        "collectionDate": next_collection.strftime(date_format),
-                    })
+                    bindata["bins"].append(
+                        {
+                            "type": BinType,
+                            "collectionDate": next_collection.strftime(date_format),
+                        }
+                    )
 
         # Try XML format if rows_data didn't yield results
         if not bindata["bins"] and xml_data:
@@ -131,18 +135,29 @@ class CouncilClass(AbstractGetBinDataClass):
                     for key, value in row_dict.items():
                         if key.endswith("DateNext") and value.strip():
                             service_key = key.replace("DateNext", "Service")
-                            bin_type = row_dict.get(service_key, key.replace("DateNext", ""))
+                            bin_type = row_dict.get(
+                                service_key, key.replace("DateNext", "")
+                            )
                             if not bin_type:
                                 bin_type = key.replace("DateNext", "")
-                            next_collection = datetime.strptime(value.strip(), "%A %d %B").replace(
-                                year=datetime.now().year
+                            next_collection = datetime.strptime(
+                                value.strip(), "%A %d %B"
+                            ).replace(year=datetime.now().year)
+                            if (
+                                datetime.now().month == 12
+                                and next_collection.month == 1
+                            ):
+                                next_collection = next_collection + relativedelta(
+                                    years=1
+                                )
+                            bindata["bins"].append(
+                                {
+                                    "type": bin_type,
+                                    "collectionDate": next_collection.strftime(
+                                        date_format
+                                    ),
+                                }
                             )
-                            if datetime.now().month == 12 and next_collection.month == 1:
-                                next_collection = next_collection + relativedelta(years=1)
-                            bindata["bins"].append({
-                                "type": bin_type,
-                                "collectionDate": next_collection.strftime(date_format),
-                            })
             except ET.ParseError as e:
                 raise ValueError(f"Failed to parse XML response: {e}")
 

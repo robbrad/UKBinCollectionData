@@ -41,7 +41,9 @@ class CouncilClass(AbstractGetBinDataClass):
             timeout=30,
         )
         response.raise_for_status()
-        table = BeautifulSoup(response.text, "html.parser").find("table", class_="table")
+        table = BeautifulSoup(response.text, "html.parser").find(
+            "table", class_="table"
+        )
         if not table:
             raise ValueError(f"No bin calendar found for UPRN {user_uprn}")
 
