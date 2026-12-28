@@ -168,7 +168,7 @@
                     "color": "Colour"
                 },
                 "data_description": {
-                    "color": "Any text, such as blue. It is shown by the bin's colour sensor."
+                    "color": "Choose a colour, or type your own word or code, such as navy or #2e7d32. It is shown by the bin's colour sensor."
                 }
             },
             "reliability": {
@@ -242,6 +242,23 @@
         "council_unavailable": {
             "title": "{place}: no bin dates for over a day",
             "description": "The council's website has not given any dates for more than 24 hours. It may be down, or it may have changed.\n\nThis often clears by itself. If it doesn't, check for an update to UK Bin Collection Data, then see whether someone has already reported it at {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Black",
+                "blue": "Blue",
+                "brown": "Brown",
+                "green": "Green",
+                "grey": "Grey",
+                "orange": "Orange",
+                "pink": "Pink",
+                "purple": "Purple",
+                "red": "Red",
+                "white": "White",
+                "yellow": "Yellow"
+            }
         }
     }
 }

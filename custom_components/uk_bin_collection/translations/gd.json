@@ -168,7 +168,7 @@
                     "color": "Dath"
                 },
                 "data_description": {
-                    "color": "Teacsa sam bith, mar gorm. Seallaidh sensor dath a' bhiona e."
+                    "color": "Tagh dath, no taip d' fhacal no do chòd fhèin, mar navy no #2e7d32. Seallaidh sensor dath a' bhiona e, sa Bheurla ma thig e on liosta."
                 }
             },
             "reliability": {
@@ -242,6 +242,23 @@
         "council_unavailable": {
             "title": "{place}: gun chinn-latha biona fad còrr is latha",
             "description": "Cha tug làrach-lìn na comhairle cinn-latha seachad fad còrr is 24 uair a thìde. Dh'fhaodadh gu bheil i sìos, no gun do dh'atharraich i.\n\nGu tric fuasglaidh seo leis fhèin. Mura fuasgail, thoir sùil airson ùrachadh air UK Bin Collection Data, agus an uair sin faic an do dh'aithris cuideigin e mu thràth aig {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Dubh",
+                "blue": "Gorm",
+                "brown": "Donn",
+                "green": "Uaine",
+                "grey": "Glas",
+                "orange": "Orains",
+                "pink": "Pinc",
+                "purple": "Purpaidh",
+                "red": "Dearg",
+                "white": "Geal",
+                "yellow": "Buidhe"
+            }
         }
     }
 }

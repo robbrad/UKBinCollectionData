@@ -9,7 +9,10 @@ import pytest
 from custom_components.uk_bin_collection import household
 from custom_components.uk_bin_collection.config_flow import UkBinCollectionConfigFlow
 from custom_components.uk_bin_collection.councils import COUNCIL_DETAILS
-from custom_components.uk_bin_collection.options_flow import BinOptionsFlow
+from custom_components.uk_bin_collection.options_flow import (
+    BIN_COLOURS,
+    BinOptionsFlow,
+)
 from custom_components.uk_bin_collection.repairs import NewBinNameFlow
 
 FOLDER = pathlib.Path(household.__file__).parent
@@ -54,6 +57,10 @@ def test_every_notice_has_text(reason):
     issue = TEXT["issues"][reason]
     # An issue has either a description or a fix flow, never both.
     assert issue["title"] and ("description" in issue) != ("fix_flow" in issue)
+
+
+def test_every_colour_has_a_name():
+    assert list(TEXT["selector"]["bin_colour"]["options"]) == BIN_COLOURS
 
 
 def test_no_web_addresses_in_the_text():

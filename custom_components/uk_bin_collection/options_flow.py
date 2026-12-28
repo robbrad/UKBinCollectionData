@@ -9,6 +9,7 @@ from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
 )
 
 from .bin_settings import BinSettings, is_name_with_note
@@ -19,6 +20,29 @@ from .merge_step import (
     known_names,
 )
 from .sensor import load_icon_color_mapping
+
+# Saved as these words, in any language: they are what automations read.
+BIN_COLOURS = [
+    "black",
+    "blue",
+    "brown",
+    "green",
+    "grey",
+    "orange",
+    "pink",
+    "purple",
+    "red",
+    "white",
+    "yellow",
+]
+COLOUR_SELECTOR = SelectSelector(
+    SelectSelectorConfig(
+        options=BIN_COLOURS,
+        custom_value=True,
+        mode=SelectSelectorMode.DROPDOWN,
+        translation_key="bin_colour",
+    )
+)
 
 
 def _choice(options, multiple=False) -> SelectSelector:
@@ -154,7 +178,10 @@ class BinOptionsFlow(ConfirmMergeStep, OptionsFlow):
         current = mapping.get(self._bin, {})
         if user_input is None:
             schema = vol.Schema(
-                {vol.Optional("icon"): IconSelector(), vol.Optional("color"): str}
+                {
+                    vol.Optional("icon"): IconSelector(),
+                    vol.Optional("color"): COLOUR_SELECTOR,
+                }
             )
             return self.async_show_form(
                 step_id="bin_appearance",

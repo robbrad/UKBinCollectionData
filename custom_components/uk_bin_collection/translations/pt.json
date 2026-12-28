@@ -168,7 +168,7 @@
                     "color": "Cor"
                 },
                 "data_description": {
-                    "color": "Qualquer texto, como azul. É mostrado pelo sensor de cor da lixeira."
+                    "color": "Escolha uma cor ou digite sua própria palavra ou código, como navy ou #2e7d32. É mostrada pelo sensor de cor da lixeira, em inglês se vier da lista."
                 }
             },
             "reliability": {
@@ -242,6 +242,23 @@
         "council_unavailable": {
             "title": "{place}: sem datas de coleta há mais de um dia",
             "description": "O site do conselho não fornece datas há mais de 24 horas. Ele pode estar fora do ar ou ter mudado.\n\nIsto geralmente se resolve sozinho. Se não, verifique se há uma atualização do UK Bin Collection Data e depois veja se alguém já relatou o problema em {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Preto",
+                "blue": "Azul",
+                "brown": "Marrom",
+                "green": "Verde",
+                "grey": "Cinza",
+                "orange": "Laranja",
+                "pink": "Rosa",
+                "purple": "Roxo",
+                "red": "Vermelho",
+                "white": "Branco",
+                "yellow": "Amarelo"
+            }
         }
     }
 }

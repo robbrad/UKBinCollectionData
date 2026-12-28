@@ -168,7 +168,7 @@
                     "color": "Lliw"
                 },
                 "data_description": {
-                    "color": "Unrhyw destun, fel glas. Fe'i dangosir gan synhwyrydd lliw'r bin."
+                    "color": "Dewiswch liw, neu teipiwch eich gair neu god eich hun, fel navy neu #2e7d32. Fe'i dangosir, yn Saesneg os yw o'r rhestr, gan synhwyrydd lliw'r bin."
                 }
             },
             "reliability": {
@@ -242,6 +242,23 @@
         "council_unavailable": {
             "title": "{place}: dim dyddiadau biniau ers dros ddiwrnod",
             "description": "Nid yw gwefan y cyngor wedi rhoi unrhyw ddyddiadau ers dros 24 awr. Efallai ei bod i lawr, neu ei bod wedi newid.\n\nMae hyn yn aml yn datrys ei hun. Os nad yw, chwiliwch am ddiweddariad i UK Bin Collection Data, yna gweld a oes rhywun eisoes wedi rhoi gwybod amdano yn {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Du",
+                "blue": "Glas",
+                "brown": "Brown",
+                "green": "Gwyrdd",
+                "grey": "Llwyd",
+                "orange": "Oren",
+                "pink": "Pinc",
+                "purple": "Porffor",
+                "red": "Coch",
+                "white": "Gwyn",
+                "yellow": "Melyn"
+            }
         }
     }
 }

@@ -296,6 +296,23 @@ async def test_setting_one_bins_icon_leaves_the_others(real_hass, council):
     }
 
 
+@pytest.mark.parametrize("colour", ["green", "navy", "#2e7d32", "Dark Green"])
+async def test_a_colour_can_be_chosen_or_typed(real_hass, home, colour):
+    await configure(real_hass, "appearance", {"bin": BLUE}, {"color": colour})
+    assert state_of(real_hass, f"{BLUE_SENSOR}_colour") == colour
+
+
+async def test_the_colour_already_set_is_shown_even_if_not_in_the_list(
+    real_hass, council
+):
+    council.lists(**{BLUE: 3})
+    saved = json.dumps({BLUE: {"color": "Navy"}})
+    await add_entry(real_hass, data={"icon_color_mapping": saved})
+    form = await configure(real_hass, "appearance", {"bin": BLUE})
+    [field] = [key for key in form["data_schema"].schema if key == "color"]
+    assert field.description == {"suggested_value": "Navy"}
+
+
 async def test_a_bin_that_is_not_offered_is_refused(real_hass, home):
     with pytest.raises(InvalidData):
         await configure(real_hass, "appearance", {"bin": "Purple bin"})

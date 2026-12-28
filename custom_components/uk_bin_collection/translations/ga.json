@@ -168,7 +168,7 @@
                     "color": "Dath"
                 },
                 "data_description": {
-                    "color": "Aon téacs, mar shampla gorm. Taispeánann braiteoir datha an bhosca é."
+                    "color": "Roghnaigh dath, nó clóscríobh d'fhocal nó do chód féin, mar shampla navy nó #2e7d32. Taispeánann braiteoir datha an bhosca é, i mBéarla má thagann sé ón liosta."
                 }
             },
             "reliability": {
@@ -242,6 +242,23 @@
         "council_unavailable": {
             "title": "{place}: gan dátaí bruscair le breis is lá",
             "description": "Níor thug suíomh na comhairle aon dátaí le breis is 24 uair an chloig. Seans go bhfuil sé as feidhm, nó gur athraigh sé.\n\nIs minic a réitíonn sé seo leis féin. Mura réitíonn, seiceáil an bhfuil nuashonrú ar UK Bin Collection Data ann, agus ansin féach ar thuairiscigh duine éigin cheana é ag {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Dubh",
+                "blue": "Gorm",
+                "brown": "Donn",
+                "green": "Glas",
+                "grey": "Liath",
+                "orange": "Oráiste",
+                "pink": "Bándearg",
+                "purple": "Corcra",
+                "red": "Dearg",
+                "white": "Bán",
+                "yellow": "Buí"
+            }
         }
     }
 }
