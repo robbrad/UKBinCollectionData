@@ -5,9 +5,11 @@ page; the schedule lives on blackburn.gov.uk/waste-collection-schedule/view/<upr
 """
 
 from datetime import date
+from unittest.mock import MagicMock, patch
 
 import pytest
 
+from uk_bin_collection.uk_bin_collection.councils import BlackburnCouncil
 from uk_bin_collection.uk_bin_collection.councils.BlackburnCouncil import (
     parse_collection_schedule,
 )
@@ -50,3 +52,21 @@ def test_no_calendar_raises():
 def test_only_past_dates_raises():
     with pytest.raises(ValueError, match="No upcoming"):
         parse_collection_schedule(_page(_day("2026-12-01", "X")), "1", TODAY)
+
+
+ADDRESS_LIST = """<select name="uprn"><option value="">Choose</option>
+<option value="111">18 Example Street, Blackburn</option>
+<option value="222">180 Example Street, Blackburn</option></select>"""
+
+
+def test_find_uprn_matches_the_whole_house_number():
+    with patch.object(BlackburnCouncil.requests, "get") as get:
+        get.return_value = MagicMock(text=ADDRESS_LIST)
+        assert BlackburnCouncil.find_uprn("BB1 2LG", "18") == "111"
+
+
+def test_find_uprn_raises_for_an_unknown_house_number():
+    with patch.object(BlackburnCouncil.requests, "get") as get:
+        get.return_value = MagicMock(text=ADDRESS_LIST)
+        with pytest.raises(ValueError):
+            BlackburnCouncil.find_uprn("BB1 2LG", "7")
