@@ -300,7 +300,7 @@ including the squash-merge title.**
   2. Put a "Breaking changes" section in the PR description (reconfigure / sensors renamed /
      now errors instead of guessing / no action needed).
   3. Write the notes for users in `docs/release-notes/X.Y.Z.md`, in the same PR. `release.yml`
-     puts them above the generated list, and HACS shows them. `X.Y.Z` must be the version the
+     puts them above the generated list, and the Marketplace (or HACS) shows them. `X.Y.Z` must be the version the
      merge will release (`feat` or breaking: next minor; `fix`: next patch), so rename the file if
      another release lands first. Check the release afterwards. If the notes are missing, add them
      with `gh release edit X.Y.Z --notes-file notes.md`.
