@@ -28,7 +28,7 @@
                     "submit": "Submit"
                 },
                 "description": "Please refer to your council's wiki entry for details on what to enter.\n{selenium_message}"
-                        },
+            },
             "reconfigure_confirm": {
                 "title": "Update council details",
                 "data": {
@@ -59,10 +59,114 @@
     "options": {
         "step": {
             "init": {
+                "title": "Your bins",
+                "menu_options": {
+                    "merge": "Merge two names for the same bin",
+                    "undo": "Undo a merge",
+                    "appearance": "Set a bin's icon and colour",
+                    "reliability": "Choose what happens when dates are missing"
+                }
+            },
+            "merge": {
+                "title": "Merge two names for the same bin",
+                "description": "Use this when the council gives one bin two names, such as a different one over Christmas.",
                 "data": {
-                    "auto_refresh_enabled": "Enable automatic data refresh"
+                    "name": "This name",
+                    "into": "is the same bin as (keeps this one's sensors)"
+                }
+            },
+            "confirm_merge": {
+                "title": "Check before merging",
+                "description": "**These names will be one bin:**\n{names}\n\n**It keeps the sensors of:** {kept}\n\n**Next dates:**\n{dates}\n\n**These stop updating.** Check for automations or dashboards that use them:\n{old_entities}\n\nPast history stays with each old sensor. You can undo this later in Configure.",
+                "data": {
+                    "remove_old": "Also delete the sensors that stop updating"
+                }
+            },
+            "undo": {
+                "title": "Undo a merge",
+                "description": "Each name you choose becomes its own bin again.",
+                "data": {
+                    "names": "Merges to undo"
+                }
+            },
+            "appearance": {
+                "title": "Set a bin's icon and colour",
+                "data": {
+                    "bin": "Bin"
+                }
+            },
+            "bin_appearance": {
+                "title": "{bin}",
+                "description": "Clear a box to go back to the default.",
+                "data": {
+                    "icon": "Icon",
+                    "color": "Colour"
+                }
+            },
+            "reliability": {
+                "title": "When dates are missing",
+                "data": {
+                    "match_notes": "Treat these bins as the same when the council adds a note in brackets",
+                    "keep_paused": "Keep these bins' sensors while nothing is scheduled",
+                    "keep_dates": "Keep showing the last known dates when the council can't be reached"
+                },
+                "data_description": {
+                    "match_notes": "For example, \"Blue bin (Easter)\" would count as \"Blue bin\".",
+                    "keep_paused": "Useful for garden waste that stops over winter. Without this, the sensors become unavailable after a restart.",
+                    "keep_dates": "The Action Needed sensor still tells you when the dates are saved ones."
                 }
             }
+        },
+        "error": {
+            "same_bin": "Those are already the same bin. Choose two different ones, or undo their merge first.",
+            "would_merge": "This would also merge {names}. If that is right, merge it yourself first so you can check the dates."
+        },
+        "abort": {
+            "no_bins": "No bins have been found yet. Try again once the integration has fetched some dates."
+        }
+    },
+    "issues": {
+        "new_bin_name": {
+            "title": "{place}: is \"{name}\" one of your bins?",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "New bin name",
+                        "description": "The council now lists **{name}**. It may be a new name for a bin you already have.",
+                        "menu_options": {
+                            "same_bin": "It's one of my bins",
+                            "different_bin": "It's a different bin"
+                        }
+                    },
+                    "same_bin": {
+                        "title": "Which bin is it?",
+                        "description": "**{name}** is the same bin as:",
+                        "data": {
+                            "bin": "Bin",
+                            "keep_new": "Keep the new name's sensors instead of the old ones"
+                        }
+                    },
+                    "confirm_merge": {
+                        "title": "Check before merging",
+                        "description": "**These names will be one bin:**\n{names}\n\n**It keeps the sensors of:** {kept}\n\n**Next dates:**\n{dates}\n\n**These stop updating.** Check for automations or dashboards that use them:\n{old_entities}\n\nPast history stays with each old sensor. You can undo this later in Configure.",
+                        "data": {
+                            "remove_old": "Also delete the sensors that stop updating"
+                        }
+                    }
+                },
+                "abort": {
+                    "not_running": "The integration isn't running at the moment. Try again once the council can be reached.",
+                    "already_answered": "This has already been dealt with."
+                }
+            }
+        },
+        "details_missing": {
+            "title": "{place}: the council needs more details",
+            "description": "No dates could be fetched since the last update, and the council now needs: {details}.\n\nGo to Settings > Devices & services > UK Bin Collection Data, open the menu for {place}, choose Reconfigure and fill them in."
+        },
+        "council_unavailable": {
+            "title": "{place}: no bin dates for over a day",
+            "description": "The council's website has not given any dates for more than 24 hours. It may be down, or it may have changed.\n\nThis often clears by itself. If it doesn't, check for an update to UK Bin Collection Data, then see whether someone has already reported it at {issues_url}."
         }
     }
 }

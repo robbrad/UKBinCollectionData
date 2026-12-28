@@ -11,7 +11,10 @@ This integration allows you to configure the collection details for your local U
   - [Step 1: Basic Setup](#step-1-basic-setup)
   - [Step 2: Council-Specific Details](#step-2-council-specific-details)
     - [Selenium \& Chromium Checks](#selenium--chromium-checks)
-  - [Reconfiguration / Options Flow](#reconfiguration--options-flow)
+  - [Changing Things Later](#changing-things-later)
+  - [When a Council Changes a Bin's Name](#when-a-council-changes-a-bins-name)
+  - [When Dates Are Missing](#when-dates-are-missing)
+  - [Action Needed Sensor](#action-needed-sensor)
   - [Validation Requirements](#validation-requirements)
   - [Icon Color Mapping JSON Example](#icon-color-mapping-json-example)
   - [Service: `uk_bin_collection.manual_refresh`](#service-uk_bin_collectionmanual_refresh)
@@ -29,7 +32,7 @@ In the initial configuration step you must provide the following:
 |-------------------------|-------------|---------|-------------|
 | **name**                | Required    | String  | A unique identifier for your configuration entry. This is used to distinguish different configurations. |
 | **council**             | Required    | Select  | A drop-down selection that displays available councils by their *wiki name*. Your selection will later be mapped to the corresponding council key. |
-| **manual_refresh_only** | Optional    | Boolean | If checked, only manual refreshes will be performed. Defaults to `False`. |
+| **auto_refresh_enabled** | Optional   | Boolean | Fetch new dates automatically. If unticked, dates are only fetched at startup and by the `manual_refresh` action. Defaults to `True`. |
 | **icon_color_mapping**  | Optional    | String  | A text field for entering a JSON-formatted mapping for icon colors. If provided, the JSON must be valid. |
 
 > **Note:** The list of available councils is dynamically loaded from an external data source.
@@ -67,22 +70,81 @@ The combined status of these checks is presented as an HTML-formatted message in
 
 ---
 
-## Reconfiguration / Options Flow
+## Changing Things Later
 
-If you need to update your configuration later, you can do so via the options (or reconfiguration) flow. The following fields are available for editing:
+There are two places to change your settings, both under **Settings > Devices & services > UK Bin Collection Data**:
 
-| Field Name              | Requirement | Type    | Description |
-|-------------------------|-------------|---------|-------------|
-| **name**                | Required    | String  | The identifier for the configuration entry. |
-| **council**             | Required    | Select  | A drop-down list to select your council (displayed by its *wiki name*). |
-| **manual_refresh_only** | Optional    | Boolean | If enabled, the system will perform only manual refreshes. |
-| **update_interval**     | Required    | Integer | The refresh frequency in hours (must be at least 1). If manual refresh is enabled, this will be set to `None`. |
-| **icon_color_mapping**  | Optional    | String  | A JSON-formatted string for mapping icon colors. Must be valid JSON if provided. |
+| Where | What for |
+|-------|----------|
+| **Reconfigure** (in the entry's menu) | The council, your address, the timeout and how often dates are fetched. |
+| **Configure** | How your bins are shown: merging names, icons and colours, and what happens when dates are missing. |
 
-> **Additional Fields:**  
-Depending on your initial configuration and the council selected, you may also be able to update fields such as **url**, **uprn**, **postcode**, **number**, **web_driver**, **headless**, **local_browser**, and **timeout**.
+Both reload the integration when you save.
 
-Once you submit the updated options, the integration will reload the configuration with the new settings.
+---
+
+## When a Council Changes a Bin's Name
+
+Some councils rename a bin for a while, for example `Green general waste bin` becomes `Green general waste bin (Christmas and New Year)`. The integration can't be sure that they are the same bin, so it never merges them by itself:
+
+1. The new name gets its own sensors straight away, so you don't miss a date.
+2. A notice appears in **Settings > Repairs** asking whether it is one of your bins.
+3. Choose **It's one of my bins** to merge them. You see the resulting dates and which sensors stop updating before anything changes. Choose **It's a different bin** if it isn't, or **Ignore** to leave it.
+
+After merging, the sensors you kept show the earliest date from either name, and carry on when the council changes the name back. Their entity IDs stay the same, so automations and dashboards keep working. The sensors of the other name are left in place, unavailable, unless you tick the box to delete them. Past history is not combined.
+
+You can also merge bins, or undo a merge, at any time in **Configure**.
+
+---
+
+## When Dates Are Missing
+
+These are off unless you turn them on in **Configure > Choose what happens when dates are missing**:
+
+| Setting | What it does |
+|---------|--------------|
+| Treat these bins as the same when the council adds a note in brackets | `Blue bin (Easter)` counts as `Blue bin` without asking. |
+| Keep these bins' sensors while nothing is scheduled | For a service that stops for a while, such as garden waste in winter. The sensor says `No collections scheduled` after a restart instead of becoming unavailable. |
+| Keep showing the last known dates when the council can't be reached | Dates already fetched stay until they pass. |
+
+---
+
+## Action Needed Sensor
+
+`binary_sensor.<name>_bins_action_needed` is on while there is something for you to do. It turns off by itself when that is sorted out, or when you ignore the notice in Repairs. It keeps working while the council can't be reached.
+
+| `reason` attribute | Meaning |
+|--------------------|---------|
+| `details_missing` | The council needs a detail that your entry doesn't have. Use **Reconfigure**. |
+| `council_unavailable` | No dates could be fetched for 24 hours. |
+| `new_bin_name` | A new name may be one of your bins. See **Settings > Repairs**. |
+
+If there is more than one, `reason` is the first in this order and `notices` is how many there are. Other attributes are `since`, `last_successful_update` and `showing_saved_dates`, plus `new_name` and `could_be` for a new name, or `missing_details`.
+
+If nothing could be fetched since Home Assistant started, the sensors can't load, so this one is unavailable too, unless you keep the last known dates. The notice in Repairs still appears.
+
+```yaml
+automation:
+  - alias: "Bins need attention"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.home_bins_action_needed
+        from: "off"
+        to: "on"
+    actions:
+      - action: notify.notify
+        data:
+          title: "Bin collections"
+          message: >
+            {% set reason = state_attr(trigger.entity_id, 'reason') %}
+            {% if reason == 'new_bin_name' %}
+              The council now lists "{{ state_attr(trigger.entity_id, 'new_name') }}". Is it one of your bins?
+            {% elif reason == 'details_missing' %}
+              The council needs more details. Reconfigure UK Bin Collection Data.
+            {% else %}
+              No bin dates from the council for over a day.
+            {% endif %}
+```
 
 ---
 
@@ -105,7 +167,7 @@ Once you submit the updated options, the integration will reload the configurati
 
 ## Icon Color Mapping JSON Example
 
-Below is an example of a valid JSON configuration for the **icon_color_mapping** field. This mapping allows you to customize the icons and colors for different bin types in the sensor platform. The bin name **must match** the name of the bin returned from the council.
+Below is an example of a valid JSON configuration for the **icon_color_mapping** field. This mapping allows you to customize the icons and colors for different bin types in the sensor platform. The bin name **must match** the name of the bin returned from the council. You can also set these one bin at a time in **Configure**, without writing JSON. If you have merged bins, use the name whose sensors you kept.
 
 ```json
 {
@@ -130,7 +192,7 @@ Below is an example of a valid JSON configuration for the **icon_color_mapping**
 
 ## Service: `uk_bin_collection.manual_refresh`
 
-This service triggers a manual refresh of the bin collection data for a specific configuration entry. It is particularly useful when your integration is set to **manual refresh only** (i.e., when the `manual_refresh_only` option is enabled in your configuration). When called, the service will instruct the data coordinator to fetch the latest bin collection data immediately.
+This service triggers a manual refresh of the bin collection data for a specific configuration entry. It is particularly useful when automatic refresh is turned off (the `auto_refresh_enabled` option is unticked). When called, the service will instruct the data coordinator to fetch the latest bin collection data immediately.
 
 ### Service Data
 

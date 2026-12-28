@@ -17,6 +17,7 @@ from unittest.mock import MagicMock, patch
 
 from homeassistant import auth, config_entries, loader
 from homeassistant.bootstrap import async_load_base_functionality
+from homeassistant.const import EVENT_HOMEASSISTANT_START
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import entity_registry, frame
 from homeassistant.setup import async_setup_component
@@ -109,18 +110,24 @@ class Council:
         )
 
 
-async def add_entry(hass, *, version=4, data=None, options=None):
-    """Add a config entry as Home Assistant would have stored it, and set it up."""
+async def add_entry(
+    hass, *, version=4, data=None, options=None, entry_id=ENTRY_ID, without=()
+):
+    """Add a config entry as Home Assistant would have stored it, and set it up.
+
+    `without` names standard details that an older version did not store.
+    """
+    standard = {k: v for k, v in ENTRY_DATA.items() if k not in without}
     entry = config_entries.ConfigEntry(
-        data={**ENTRY_DATA, **(data or {})},
+        data={**standard, **(data or {})},
         discovery_keys=MappingProxyType({}),
         domain=DOMAIN,
-        entry_id=ENTRY_ID,
+        entry_id=entry_id,
         minor_version=1,
         options=options or {},
         source=config_entries.SOURCE_USER,
         subentries_data=None,
-        title="Home",
+        title=(data or {}).get("name", "Home"),
         unique_id=None,
         version=version,
     )
@@ -132,6 +139,9 @@ async def add_entry(hass, *, version=4, data=None, options=None):
 async def start_entries(hass):
     """Set up the entries already stored in the config folder, as a restart does."""
     await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    # Home Assistant now gives entities that nothing has set up an unavailable state.
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_START)
     await hass.async_block_till_done()
     return hass.config_entries.async_get_entry(ENTRY_ID)
 

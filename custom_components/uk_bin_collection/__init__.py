@@ -17,6 +17,7 @@ from .const import (
     redact_config_data,
 )
 from .coordinator import HouseholdBinCoordinator
+from .household import async_forget_household, async_open_household
 from uk_bin_collection.uk_bin_collection.collect_data import UKBinCollectionApp
 
 
@@ -249,6 +250,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
             config_entry=config_entry,
             timeout=timeout,
             update_interval=update_interval,
+            household=await async_open_household(hass, config_entry),
         )
 
         _LOGGER.debug(
@@ -324,6 +326,11 @@ async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> 
         unload_ok = False
 
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
+    """Clean up after the user deletes a config entry."""
+    await async_forget_household(hass, config_entry.entry_id)
 
 
 def build_ukbcd_args(config_data: dict) -> list:
