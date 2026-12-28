@@ -9,8 +9,11 @@ import threading
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from freezegun import freeze_time
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import frame
+
+from .home_assistant import Council, home_assistant
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -64,3 +67,25 @@ def enable_custom_integrations():
     """Fixture to enable custom integrations."""
     with patch("homeassistant.helpers.discovery.load_platform") as mock_load:
         yield mock_load
+
+
+@pytest.fixture
+def clock():
+    """A stopped clock that a test can move. The event loop keeps real time."""
+    with freeze_time("2026-12-28 09:00:00", real_asyncio=True) as frozen:
+        yield frozen
+
+
+@pytest.fixture
+def council(clock):
+    """A pretend council, on a fixed date so states can be compared exactly."""
+    pretend = Council()
+    with pretend.patched():
+        yield pretend
+
+
+@pytest.fixture
+async def real_hass(council, tmp_path):
+    """A real Home Assistant core on an empty config folder."""
+    async with home_assistant(tmp_path) as running:
+        yield running
