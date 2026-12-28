@@ -15,6 +15,7 @@ This integration allows you to configure the collection details for your local U
   - [When a Council Changes a Bin's Name](#when-a-council-changes-a-bins-name)
   - [When Dates Are Missing](#when-dates-are-missing)
   - [Action Needed Sensor](#action-needed-sensor)
+    - [Example Automation to Be Told About a Repair](#example-automation-to-be-told-about-a-repair)
   - [Validation Requirements](#validation-requirements)
   - [Icon Color Mapping JSON Example](#icon-color-mapping-json-example)
   - [Service: `uk_bin_collection.manual_refresh`](#service-uk_bin_collectionmanual_refresh)
@@ -123,27 +124,40 @@ If there is more than one, `reason` is the first in this order and `notices` is 
 
 If nothing could be fetched since Home Assistant started, the sensors can't load, so this one is unavailable too, unless you keep the last known dates. The notice in Repairs still appears.
 
+### Example Automation to Be Told About a Repair
+
+This sends a notification when a new notice appears in Repairs, and again at each restart while one is still open. It covers every reason above, for all your entries, and skips notices that you chose to ignore. Change `notify.notify` to your own notifier.
+
+It watches Repairs rather than the sensor, because a problem that starts during a restart or an update would not turn the sensor from off to on.
+
 ```yaml
 automation:
   - alias: "Bins need attention"
     triggers:
-      - trigger: state
-        entity_id: binary_sensor.home_bins_action_needed
-        from: "off"
-        to: "on"
+      - trigger: event
+        event_type: repairs_issue_registry_updated
+        event_data:
+          action: create
+          domain: uk_bin_collection
+      - trigger: homeassistant
+        event: start
+    variables:
+      notices: >
+        {{ issues().values()
+           | selectattr('domain', 'eq', 'uk_bin_collection')
+           | selectattr('dismissed_version', 'none')
+           | map(attribute='issue_id') | join(' ') }}
+    conditions:
+      - "{{ notices != '' }}"
     actions:
       - action: notify.notify
         data:
-          title: "Bin collections"
+          title: "Bin collections need attention"
           message: >
-            {% set reason = state_attr(trigger.entity_id, 'reason') %}
-            {% if reason == 'new_bin_name' %}
-              The council now lists "{{ state_attr(trigger.entity_id, 'new_name') }}". Is it one of your bins?
-            {% elif reason == 'details_missing' %}
-              The council needs more details. Reconfigure UK Bin Collection Data.
-            {% else %}
-              No bin dates from the council for over a day.
-            {% endif %}
+            {% if 'details_missing' in notices %}The council needs more details. {% endif %}
+            {% if 'council_unavailable' in notices %}No dates from the council for over a day. {% endif %}
+            {% if 'new_bin_name' in notices %}A new bin name may be one of your bins. {% endif %}
+            See Settings > Repairs.
 ```
 
 ---
