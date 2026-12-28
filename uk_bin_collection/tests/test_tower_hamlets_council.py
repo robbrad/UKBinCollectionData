@@ -7,7 +7,7 @@ rows modelled on its live responses, so no network or browser is needed.
 """
 
 from datetime import date, datetime
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -60,7 +60,7 @@ class FixedDatetime(datetime):
 def run(responses, **kwargs):
     form = FakeForm(responses)
     with patch.object(
-        TowerHamletsCouncil, "AchieveFormsSession", return_value=form
+        TowerHamletsCouncil, "TowerHamletsForm", return_value=form
     ), patch.object(TowerHamletsCouncil, "datetime", FixedDatetime), patch.object(
         TowerHamletsCouncil, "check_postcode", return_value=True
     ):
@@ -112,3 +112,12 @@ def test_dates_without_a_year_roll_into_next_year():
 
 def test_29_february_is_found_in_the_next_leap_year():
     assert with_year("29 February", date(2027, 12, 20)) == date(2028, 2, 29)
+
+
+def test_the_form_can_be_opened():
+    """Only HTTP is faked, so a clash with the shared session class would show."""
+    with patch(
+        "requests.Session.request",
+        return_value=MagicMock(**{"json.return_value": {"auth-session": "sid"}}),
+    ):
+        assert TowerHamletsCouncil.TowerHamletsForm().sid == "sid"

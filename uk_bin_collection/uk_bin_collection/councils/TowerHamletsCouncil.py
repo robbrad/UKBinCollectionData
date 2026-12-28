@@ -23,7 +23,7 @@ USER_AGENT = (
 )
 
 
-class AchieveFormsSession:
+class TowerHamletsForm:
     """Calls the form's server-side lookups directly, without a browser."""
 
     def __init__(self):
@@ -103,7 +103,7 @@ class CouncilClass(AbstractGetBinDataClass):
         user_uprn = kwargs.get("uprn")
         user_postcode = kwargs.get("postcode")
         user_paon = kwargs.get("paon")
-        form = AchieveFormsSession()
+        form = TowerHamletsForm()
 
         if not user_uprn:
             check_postcode(user_postcode)
