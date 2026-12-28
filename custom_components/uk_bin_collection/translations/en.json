@@ -3,50 +3,81 @@
     "config": {
         "step": {
             "user": {
-                "title": "Select the council",
+                "title": "Add your bins",
+                "description": "You'll see which bins were found before anything is saved.",
                 "data": {
-                    "name": "Location name",
+                    "name": "Name for this address",
                     "council": "Council",
-                    "auto_refresh_enabled": "Enable automatic data refresh",
-                    "icon_color_mapping": "JSON to map Bin Type for Colour and Icon (see documentation)"
+                    "auto_refresh_enabled": "Fetch new dates automatically",
+                    "icon_color_mapping": "Icons and colours (optional)"
                 },
-                "description": "You'll see which bins were found before anything is saved."
+                "data_description": {
+                    "name": "Used in the names of your sensors, for example Home.",
+                    "auto_refresh_enabled": "If off, dates are only fetched at startup and by the manual refresh action.",
+                    "icon_color_mapping": "Leave this empty. It's easier to set them afterwards with Configure. This box is for JSON you already have."
+                }
             },
             "council": {
-                "title": "Provide council details",
+                "title": "Your address",
+                "description": "{help}\n\n{selenium_message}",
                 "data": {
-                    "url": "URL to fetch bin collection data",
-                    "timeout": "The time in seconds for how long the sensor should wait for data",
-                    "update_interval": "Time in hours between updates",
-                    "uprn": "UPRN (Unique Property Reference Number)",
-                    "postcode": "Postcode of the address",
-                    "number": "House number of the address",
-                    "usrn": "USRN (Unique Street Reference Number)",
-                    "web_driver": "To run on a remote Selenium Server add the Selenium Server URL",
-                    "headless": "Run Selenium in headless mode (recommended)",
-                    "local_browser": "Don't run on remote Selenium server, use local install of Chrome instead",
-                    "submit": "Submit"
+                    "url": "Web address",
+                    "uprn": "UPRN",
+                    "postcode": "Postcode",
+                    "number": "House number or name",
+                    "usrn": "USRN",
+                    "web_driver": "Selenium address",
+                    "headless": "Run the browser without a window",
+                    "local_browser": "Use a browser on this machine",
+                    "timeout": "Longest wait (seconds)",
+                    "update_interval": "Hours between updates"
                 },
-                "description": "{help}\n\n{selenium_message}"
+                "data_description": {
+                    "url": "The page with your bin collections. The note above says what to enter.",
+                    "uprn": "The number that identifies your property.",
+                    "number": "As the council writes it in your address.",
+                    "usrn": "The number that identifies your street.",
+                    "web_driver": "This council's website needs a browser. Enter the full address of your Selenium server, with its port (usually 4444).",
+                    "headless": "Leave this on unless you want to watch it work.",
+                    "local_browser": "Uses Chrome or Chromium installed beside Home Assistant instead of a Selenium server.",
+                    "timeout": "Raise this if the council's website is slow or needs a browser.",
+                    "update_interval": "Dates rarely change, so 12 is enough for most people."
+                }
             },
             "reconfigure_confirm": {
-                "title": "Update council details",
+                "title": "Change your council or address",
+                "description": "{help}",
                 "data": {
-                    "url": "URL to fetch bin collection data",
-                    "timeout": "The time in seconds for how long the sensor should wait for data",
-                    "update_interval": "Time in hours between updates",
-                    "uprn": "UPRN (Unique Property Reference Number)",
-                    "postcode": "Postcode of the address",
-                    "number": "House number of the address",
-                    "usrn": "USRN (Unique Street Reference Number)",
-                    "web_driver": "To run on a remote Selenium Server add the Selenium Server URL",
-                    "headless": "Run Selenium in headless mode (recommended)",
-                    "local_browser": "Don't run on remote Selenium server, use local install of Chrome instead",
-                    "auto_refresh_enabled": "Enable automatic data refresh",
-                    "icon_color_mapping": "JSON to map Bin Type for Colour and Icon (see documentation)",
-                    "submit": "Submit"
+                    "name": "Name for this address",
+                    "council": "Council",
+                    "auto_refresh_enabled": "Fetch new dates automatically",
+                    "url": "Web address",
+                    "uprn": "UPRN",
+                    "postcode": "Postcode",
+                    "number": "House number or name",
+                    "usrn": "USRN",
+                    "web_driver": "Selenium address",
+                    "headless": "Run the browser without a window",
+                    "local_browser": "Use a browser on this machine",
+                    "timeout": "Longest wait (seconds)",
+                    "update_interval": "Hours between updates",
+                    "icon_color_mapping": "Icons and colours (JSON)"
                 },
-                "description": "{help}\n\nIf you choose a different council, you'll be asked for its details next."
+                "data_description": {
+                    "name": "Used in the names of your sensors, for example Home.",
+                    "council": "If you choose a different one, you'll be asked for its details next.",
+                    "auto_refresh_enabled": "If off, dates are only fetched at startup and by the manual refresh action.",
+                    "url": "The page with your bin collections. The note above says what to enter.",
+                    "uprn": "The number that identifies your property.",
+                    "number": "As the council writes it in your address.",
+                    "usrn": "The number that identifies your street.",
+                    "web_driver": "This council's website needs a browser. Enter the full address of your Selenium server, with its port (usually 4444).",
+                    "headless": "Leave this on unless you want to watch it work.",
+                    "local_browser": "Uses Chrome or Chromium installed beside Home Assistant instead of a Selenium server.",
+                    "timeout": "Raise this if the council's website is slow or needs a browser.",
+                    "update_interval": "Dates rarely change, so 12 is enough for most people.",
+                    "icon_color_mapping": "It's easier to change these with Configure."
+                }
             },
             "found": {
                 "title": "Are these your bins?",
@@ -96,7 +127,11 @@
                 "description": "Use this when the council gives one bin two names, such as a different one over Christmas.",
                 "data": {
                     "name": "This name",
-                    "into": "is the same bin as (keeps this one's sensors)"
+                    "into": "is the same bin as"
+                },
+                "data_description": {
+                    "name": "Its sensors stop updating.",
+                    "into": "Its sensors carry on, with the dates of both."
                 }
             },
             "confirm_merge": {
@@ -104,6 +139,9 @@
                 "description": "**These names will be one bin:**\n{names}\n\n**It keeps the sensors of:** {kept}\n\n**Next dates:**\n{dates}\n\n**These stop updating.** Check for automations or dashboards that use them:\n{old_entities}\n\nPast history stays with each old sensor. You can undo this later in Configure.",
                 "data": {
                     "remove_old": "Also delete the sensors that stop updating"
+                },
+                "data_description": {
+                    "remove_old": "Leave this off to keep their history. You can delete them later."
                 }
             },
             "undo": {
@@ -111,6 +149,9 @@
                 "description": "Each name you choose becomes its own bin again.",
                 "data": {
                     "names": "Merges to undo"
+                },
+                "data_description": {
+                    "names": "Their sensors start updating again."
                 }
             },
             "appearance": {
@@ -125,6 +166,9 @@
                 "data": {
                     "icon": "Icon",
                     "color": "Colour"
+                },
+                "data_description": {
+                    "color": "Any text, such as blue. It is shown by the bin's colour sensor."
                 }
             },
             "reliability": {
@@ -169,6 +213,9 @@
                         "data": {
                             "bin": "Bin",
                             "keep_new": "Keep the new name's sensors instead of the old ones"
+                        },
+                        "data_description": {
+                            "keep_new": "Leave this off if your automations or dashboards use the old sensors."
                         }
                     },
                     "confirm_merge": {
@@ -176,6 +223,9 @@
                         "description": "**These names will be one bin:**\n{names}\n\n**It keeps the sensors of:** {kept}\n\n**Next dates:**\n{dates}\n\n**These stop updating.** Check for automations or dashboards that use them:\n{old_entities}\n\nPast history stays with each old sensor. You can undo this later in Configure.",
                         "data": {
                             "remove_old": "Also delete the sensors that stop updating"
+                        },
+                        "data_description": {
+                            "remove_old": "Leave this off to keep their history. You can delete them later."
                         }
                     }
                 },

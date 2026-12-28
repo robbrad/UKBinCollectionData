@@ -3,66 +3,245 @@
     "config": {
         "step": {
             "user": {
-                "title": "Selecione o conselho",
+                "title": "Adicione as suas lixeiras",
+                "description": "Você verá quais lixeiras foram encontradas antes de salvar qualquer coisa.",
                 "data": {
-                    "name": "Nome da localização",
+                    "name": "Nome para este endereço",
                     "council": "Conselho",
-                    "auto_refresh_enabled": "Atualize o sensor automaticamente",
-                    "icon_color_mapping": "JSON para mapear Tipo de Lixo para Cor e Ícone veja: https://github.com/robbrad/UKBinCollectionData"
+                    "auto_refresh_enabled": "Buscar novas datas automaticamente",
+                    "icon_color_mapping": "Ícones e cores (opcional)"
                 },
-                "description": "Por favor, veja [aqui](https://github.com/robbrad/UKBinCollectionData#requesting-your-council) se o seu conselho não estiver listado"
+                "data_description": {
+                    "name": "Usado nos nomes dos seus sensores, por exemplo Casa.",
+                    "auto_refresh_enabled": "Se desativado, as datas só são buscadas na inicialização e pela ação de atualização manual.",
+                    "icon_color_mapping": "Deixe vazio. É mais fácil defini-los depois em Configurar. Esta caixa é para um JSON que você já tenha."
+                }
             },
             "council": {
-                "title": "Forneça os detalhes do conselho",
+                "title": "Seu endereço",
+                "description": "{help}\n\n{selenium_message}",
                 "data": {
-                    "url": "URL para buscar dados de coleta de lixo",
-                    "timeout": "O tempo em segundos que o sensor deve esperar por dados",
-                    "update_interval": "Tempo em horas entre as atualizações",
-                    "uprn": "UPRN (Número de Referência Único da Propriedade)",
-                    "postcode": "Código postal do endereço",
-                    "number": "Número da casa do endereço",
-                    "usrn": "USRN (Número de Referência Único da Rua)",
-                    "web_driver": "Para executar em um Servidor Selenium remoto, adicione o URL do Servidor Selenium",
-                    "headless": "Execute o Selenium no modo sem cabeça (recomendado)",
-                    "local_browser": "Não execute no servidor Selenium remoto, use a instalação local do Chrome em vez disso",
-                    "submit": "Enviar"
+                    "url": "Endereço web",
+                    "uprn": "UPRN",
+                    "postcode": "Código postal",
+                    "number": "Número ou nome da casa",
+                    "usrn": "USRN",
+                    "web_driver": "Endereço do Selenium",
+                    "headless": "Executar o navegador sem janela",
+                    "local_browser": "Usar um navegador nesta máquina",
+                    "timeout": "Espera máxima (segundos)",
+                    "update_interval": "Horas entre atualizações"
                 },
-                "description": "Por favor, consulte a entrada [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) do seu conselho para detalhes sobre o que inserir.\n{help}\n\n{selenium_message}"
+                "data_description": {
+                    "url": "A página com as suas coletas de lixo. A nota acima diz o que inserir.",
+                    "uprn": "O número que identifica o seu imóvel.",
+                    "number": "Como o conselho o escreve no seu endereço.",
+                    "usrn": "O número que identifica a sua rua.",
+                    "web_driver": "O site deste conselho precisa de um navegador. Insira o endereço completo do seu servidor Selenium, com a porta (geralmente 4444).",
+                    "headless": "Deixe ativado, a menos que queira vê-lo funcionar.",
+                    "local_browser": "Usa o Chrome ou Chromium instalado junto com o Home Assistant em vez de um servidor Selenium.",
+                    "timeout": "Aumente se o site do conselho for lento ou precisar de um navegador.",
+                    "update_interval": "As datas raramente mudam, então 12 basta para a maioria das pessoas."
+                }
             },
             "reconfigure_confirm": {
-                "title": "Atualizar detalhes do conselho",
+                "title": "Alterar o conselho ou o endereço",
+                "description": "{help}",
                 "data": {
-                    "url": "URL para buscar dados de coleta de lixo",
-                    "timeout": "O tempo em segundos que o sensor deve esperar por dados",
-                    "update_interval": "Tempo em horas entre as atualizações",
-                    "uprn": "UPRN (Número de Referência Único da Propriedade)",
-                    "postcode": "Código postal do endereço",
-                    "number": "Número da casa do endereço",
-                    "usrn": "USRN (Número de Referência Único da Rua)",
-                    "web_driver": "Para executar em um Servidor Selenium remoto, adicione o URL do Servidor Selenium",
-                    "headless": "Execute o Selenium no modo sem cabeça (recomendado)",
-                    "auto_refresh_enabled": "Atualize o sensor automaticamente",
-                    "local_browser": "Não execute no servidor Selenium remoto, use a instalação local do Chrome em vez disso",
-                    "icon_color_mapping": "JSON para mapear Tipo de Lixo para Cor e Ícone veja: https://github.com/robbrad/UKBinCollectionData",
-                    "submit": "Enviar"
+                    "name": "Nome para este endereço",
+                    "council": "Conselho",
+                    "auto_refresh_enabled": "Buscar novas datas automaticamente",
+                    "url": "Endereço web",
+                    "uprn": "UPRN",
+                    "postcode": "Código postal",
+                    "number": "Número ou nome da casa",
+                    "usrn": "USRN",
+                    "web_driver": "Endereço do Selenium",
+                    "headless": "Executar o navegador sem janela",
+                    "local_browser": "Usar um navegador nesta máquina",
+                    "timeout": "Espera máxima (segundos)",
+                    "update_interval": "Horas entre atualizações",
+                    "icon_color_mapping": "Ícones e cores (JSON)"
                 },
-                "description": "Por favor, consulte a entrada [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) do seu conselho para detalhes sobre o que inserir.\n\n{help}"
+                "data_description": {
+                    "name": "Usado nos nomes dos seus sensores, por exemplo Casa.",
+                    "council": "Se escolher outro, os detalhes dele serão pedidos em seguida.",
+                    "auto_refresh_enabled": "Se desativado, as datas só são buscadas na inicialização e pela ação de atualização manual.",
+                    "url": "A página com as suas coletas de lixo. A nota acima diz o que inserir.",
+                    "uprn": "O número que identifica o seu imóvel.",
+                    "number": "Como o conselho o escreve no seu endereço.",
+                    "usrn": "O número que identifica a sua rua.",
+                    "web_driver": "O site deste conselho precisa de um navegador. Insira o endereço completo do seu servidor Selenium, com a porta (geralmente 4444).",
+                    "headless": "Deixe ativado, a menos que queira vê-lo funcionar.",
+                    "local_browser": "Usa o Chrome ou Chromium instalado junto com o Home Assistant em vez de um servidor Selenium.",
+                    "timeout": "Aumente se o site do conselho for lento ou precisar de um navegador.",
+                    "update_interval": "As datas raramente mudam, então 12 basta para a maioria das pessoas.",
+                    "icon_color_mapping": "É mais fácil alterá-los em Configurar."
+                }
+            },
+            "found": {
+                "title": "Estas são as suas lixeiras?",
+                "description": "O conselho informou estas próximas coletas:\n\n{bins}",
+                "menu_options": {
+                    "save": "Sim, salvar",
+                    "edit_details": "Não, alterar os detalhes"
+                }
+            },
+            "not_found": {
+                "title": "Nenhuma lixeira encontrada",
+                "description": "Estes detalhes não deram nenhuma coleta:\n\n> {problem}\n\nEles podem estar errados, ou o site do conselho pode estar fora do ar. Se salvar mesmo assim, continuará tentando.",
+                "menu_options": {
+                    "edit_details": "Alterar os detalhes",
+                    "save": "Salvar mesmo assim"
+                }
             }
         },
         "error": {
             "name": "Por favor, insira um nome de localização",
             "council": "Por favor, selecione um conselho",
-            "selenium_unavailable": "❌ O servidor Selenium não está acessível. Por favor, certifique-se de que está em execução em http://localhost:4444 ou http://selenium:4444. [Guia de Configuração](https://example.com/selenium-setup)",
-            "chromium_not_found": "❌ O navegador Chromium não está instalado. Por favor, instale o Chromium ou o Google Chrome. [Guia de Instalação](https://example.com/chromium-install)"
+            "invalid_json": "Este JSON não é válido. Verifique as chaves, as aspas e as vírgulas, ou deixe vazio.",
+            "duplicate_entry": "Você já tem uma entrada com este nome. Escolha outro."
+        },
+        "progress": {
+            "check_details": "Pedindo as suas coletas ao conselho. Isto pode levar um minuto, ou mais se o conselho precisar de um navegador."
+        },
+        "abort": {
+            "councils_unavailable": "Não foi possível baixar a lista de conselhos. Verifique a sua conexão com a internet e tente novamente.",
+            "reconfigure_failed": "Esta entrada não existe mais.",
+            "reconfigure_successful": "Salvo. As novas datas aparecerão em breve."
         }
     },
     "options": {
         "step": {
             "init": {
+                "title": "As suas lixeiras",
+                "menu_options": {
+                    "merge": "Unir dois nomes da mesma lixeira",
+                    "undo": "Desfazer uma união",
+                    "appearance": "Definir o ícone e a cor de uma lixeira",
+                    "reliability": "Escolher o que acontece quando faltam datas"
+                }
+            },
+            "merge": {
+                "title": "Unir dois nomes da mesma lixeira",
+                "description": "Use quando o conselho dá dois nomes à mesma lixeira, como um diferente no Natal.",
                 "data": {
-                    "auto_refresh_enabled": "Atualize o sensor automaticamente"
+                    "name": "Este nome",
+                    "into": "é a mesma lixeira que"
+                },
+                "data_description": {
+                    "name": "Os sensores dele param de atualizar.",
+                    "into": "Os sensores dela continuam, com as datas de ambas."
+                }
+            },
+            "confirm_merge": {
+                "title": "Verifique antes de unir",
+                "description": "**Estes nomes serão uma só lixeira:**\n{names}\n\n**Mantém os sensores de:** {kept}\n\n**Próximas datas:**\n{dates}\n\n**Estes param de atualizar.** Verifique se há automações ou painéis que os usam:\n{old_entities}\n\nO histórico anterior fica com cada sensor antigo. Você pode desfazer isto depois em Configurar.",
+                "data": {
+                    "remove_old": "Excluir também os sensores que param de atualizar"
+                },
+                "data_description": {
+                    "remove_old": "Deixe desativado para manter o histórico. Você pode excluí-los depois."
+                }
+            },
+            "undo": {
+                "title": "Desfazer uma união",
+                "description": "Cada nome escolhido volta a ser uma lixeira separada.",
+                "data": {
+                    "names": "Uniões a desfazer"
+                },
+                "data_description": {
+                    "names": "Os sensores deles voltam a atualizar."
+                }
+            },
+            "appearance": {
+                "title": "Definir o ícone e a cor de uma lixeira",
+                "data": {
+                    "bin": "Lixeira"
+                }
+            },
+            "bin_appearance": {
+                "title": "{bin}",
+                "description": "Limpe uma caixa para voltar ao padrão.",
+                "data": {
+                    "icon": "Ícone",
+                    "color": "Cor"
+                },
+                "data_description": {
+                    "color": "Qualquer texto, como azul. É mostrado pelo sensor de cor da lixeira."
+                }
+            },
+            "reliability": {
+                "title": "Quando faltam datas",
+                "data": {
+                    "match_notes": "Tratar estas lixeiras como a mesma quando o conselho acrescenta uma nota entre parênteses",
+                    "keep_paused": "Manter os sensores destas lixeiras enquanto nada está agendado",
+                    "keep_dates": "Continuar mostrando as últimas datas conhecidas quando não é possível contatar o conselho"
+                },
+                "data_description": {
+                    "match_notes": "Por exemplo, \"Blue bin (Easter)\" contaria como \"Blue bin\".",
+                    "keep_paused": "Útil para resíduos de jardim que param no inverno. Sem isto, os sensores ficam indisponíveis após uma reinicialização.",
+                    "keep_dates": "O sensor Action Needed ainda informa quando as datas são as que foram salvas."
                 }
             }
+        },
+        "error": {
+            "same_bin": "Essas já são a mesma lixeira. Escolha duas diferentes ou desfaça a união primeiro.",
+            "matched_by_note": "{names} continuaria unido, porque as notas entre parênteses são associadas a essa lixeira. Desative isso primeiro, em o que acontece quando faltam datas.",
+            "would_merge": "Isto também uniria {names}. Se estiver certo, faça a união você mesmo primeiro para verificar as datas."
+        },
+        "abort": {
+            "no_bins": "Nenhuma lixeira foi encontrada ainda. Tente novamente quando a integração tiver buscado algumas datas."
+        }
+    },
+    "issues": {
+        "new_bin_name": {
+            "title": "{place}: \"{name}\" é uma das suas lixeiras?",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "Novo nome de lixeira",
+                        "description": "O conselho agora lista **{name}**. Pode ser um novo nome para uma lixeira que você já tem.",
+                        "menu_options": {
+                            "same_bin": "É uma das minhas lixeiras",
+                            "different_bin": "É outra lixeira"
+                        }
+                    },
+                    "same_bin": {
+                        "title": "Qual lixeira é?",
+                        "description": "**{name}** é a mesma lixeira que:",
+                        "data": {
+                            "bin": "Lixeira",
+                            "keep_new": "Manter os sensores do novo nome em vez dos antigos"
+                        },
+                        "data_description": {
+                            "keep_new": "Deixe desativado se as suas automações ou painéis usam os sensores antigos."
+                        }
+                    },
+                    "confirm_merge": {
+                        "title": "Verifique antes de unir",
+                        "description": "**Estes nomes serão uma só lixeira:**\n{names}\n\n**Mantém os sensores de:** {kept}\n\n**Próximas datas:**\n{dates}\n\n**Estes param de atualizar.** Verifique se há automações ou painéis que os usam:\n{old_entities}\n\nO histórico anterior fica com cada sensor antigo. Você pode desfazer isto depois em Configurar.",
+                        "data": {
+                            "remove_old": "Excluir também os sensores que param de atualizar"
+                        },
+                        "data_description": {
+                            "remove_old": "Deixe desativado para manter o histórico. Você pode excluí-los depois."
+                        }
+                    }
+                },
+                "abort": {
+                    "not_running": "A integração não está em execução no momento. Tente novamente quando for possível contatar o conselho.",
+                    "already_answered": "Isto já foi resolvido."
+                }
+            }
+        },
+        "details_missing": {
+            "title": "{place}: o conselho precisa de mais detalhes",
+            "description": "Não foi possível buscar datas desde a última atualização, e o conselho agora precisa de: {details}.\n\nVá em Configurações > Dispositivos e serviços > UK Bin Collection Data, abra o menu de {place}, escolha Reconfigurar e preencha."
+        },
+        "council_unavailable": {
+            "title": "{place}: sem datas de coleta há mais de um dia",
+            "description": "O site do conselho não fornece datas há mais de 24 horas. Ele pode estar fora do ar ou ter mudado.\n\nIsto geralmente se resolve sozinho. Se não, verifique se há uma atualização do UK Bin Collection Data e depois veja se alguém já relatou o problema em {issues_url}."
         }
     }
 }

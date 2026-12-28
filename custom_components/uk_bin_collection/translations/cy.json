@@ -3,66 +3,245 @@
     "config": {
         "step": {
             "user": {
-                "title": "Dewiswch y cyngor",
+                "title": "Ychwanegu eich biniau",
+                "description": "Fe welwch pa finiau a gafwyd cyn i unrhyw beth gael ei gadw.",
                 "data": {
-                    "name": "Enw'r lleoliad",
+                    "name": "Enw ar gyfer y cyfeiriad hwn",
                     "council": "Cyngor",
-                    "auto_refresh_enabled": "Adnewyddu'r synhwyrydd yn awtomatig",
-                    "icon_color_mapping": "JSON i fapio Math y Bin ar gyfer Lliw ac Eicon gweler: https://github.com/robbrad/UKBinCollectionData"
+                    "auto_refresh_enabled": "Nôl dyddiadau newydd yn awtomatig",
+                    "icon_color_mapping": "Eiconau a lliwiau (dewisol)"
                 },
-                "description": "Gweler [yma](https://github.com/robbrad/UKBinCollectionData#requesting-your-council) os nad yw eich cyngor wedi'i restru"
+                "data_description": {
+                    "name": "Fe'i defnyddir yn enwau eich synwyryddion, er enghraifft Cartref.",
+                    "auto_refresh_enabled": "Os yw wedi'i ddiffodd, dim ond wrth gychwyn a thrwy'r weithred adnewyddu â llaw y caiff dyddiadau eu nôl.",
+                    "icon_color_mapping": "Gadewch hwn yn wag. Mae'n haws eu gosod wedyn gyda Ffurfweddu. Mae'r blwch hwn ar gyfer JSON sydd gennych eisoes."
+                }
             },
             "council": {
-                "title": "Darparu manylion y cyngor",
+                "title": "Eich cyfeiriad",
+                "description": "{help}\n\n{selenium_message}",
                 "data": {
-                    "url": "URL i nôl data casglu biniau",
-                    "timeout": "Yr amser mewn eiliadau y dylai'r synhwyrydd aros am ddata",
-                    "update_interval": "Amser mewn oriau rhwng diweddariadau",
-                    "uprn": "UPRN (Rhif Cyfeirnod Eiddo Unigryw)",
-                    "postcode": "Cod post y cyfeiriad",
-                    "number": "Rhif tŷ y cyfeiriad",
-                    "usrn": "USRN (Rhif Cyfeirnod Stryd Unigryw)",
-                    "web_driver": "I redeg ar weinydd Selenium o bell, ychwanegwch URL y Weinydd Selenium",
-                    "headless": "Rhedeg Selenium yn y modd heb ben (argymhellir)",
-                    "local_browser": "Peidiwch â rhedeg ar weinydd Selenium o bell, defnyddiwch osodiad lleol o Chrome yn lle",
-                    "submit": "Cyflwyno"
+                    "url": "Cyfeiriad gwe",
+                    "uprn": "UPRN",
+                    "postcode": "Cod post",
+                    "number": "Rhif neu enw'r tŷ",
+                    "usrn": "USRN",
+                    "web_driver": "Cyfeiriad Selenium",
+                    "headless": "Rhedeg y porwr heb ffenestr",
+                    "local_browser": "Defnyddio porwr ar y peiriant hwn",
+                    "timeout": "Aros hiraf (eiliadau)",
+                    "update_interval": "Oriau rhwng diweddariadau"
                 },
-                "description": "Cyfeiriwch at gofnod [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) eich cyngor am fanylion ar beth i'w nodi.\n{help}\n\n{selenium_message}"
+                "data_description": {
+                    "url": "Y dudalen gyda'ch casgliadau biniau. Mae'r nodyn uchod yn dweud beth i'w roi.",
+                    "uprn": "Y rhif sy'n adnabod eich eiddo.",
+                    "number": "Fel y mae'r cyngor yn ei ysgrifennu yn eich cyfeiriad.",
+                    "usrn": "Y rhif sy'n adnabod eich stryd.",
+                    "web_driver": "Mae angen porwr ar wefan y cyngor hwn. Rhowch gyfeiriad llawn eich gweinydd Selenium, gyda'i borth (4444 fel arfer).",
+                    "headless": "Gadewch hwn ymlaen oni bai eich bod am ei wylio'n gweithio.",
+                    "local_browser": "Mae'n defnyddio Chrome neu Chromium sydd wedi'i osod gyda Home Assistant yn lle gweinydd Selenium.",
+                    "timeout": "Codwch hwn os yw gwefan y cyngor yn araf neu os oes angen porwr arni.",
+                    "update_interval": "Anaml y mae dyddiadau'n newid, felly mae 12 yn ddigon i'r rhan fwyaf o bobl."
+                }
             },
             "reconfigure_confirm": {
-                "title": "Diweddaru manylion y cyngor",
+                "title": "Newid eich cyngor neu gyfeiriad",
+                "description": "{help}",
                 "data": {
-                    "url": "URL i nôl data casglu biniau",
-                    "timeout": "Yr amser mewn eiliadau y dylai'r synhwyrydd aros am ddata",
-                    "update_interval": "Amser mewn oriau rhwng diweddariadau",
-                    "uprn": "UPRN (Rhif Cyfeirnod Eiddo Unigryw)",
-                    "postcode": "Cod post y cyfeiriad",
-                    "number": "Rhif tŷ y cyfeiriad",
-                    "usrn": "USRN (Rhif Cyfeirnod Stryd Unigryw)",
-                    "web_driver": "I redeg ar weinydd Selenium o bell, ychwanegwch URL y Weinydd Selenium",
-                    "headless": "Rhedeg Selenium yn y modd heb ben (argymhellir)",
-                    "auto_refresh_enabled": "Adnewyddu'r synhwyrydd yn awtomatig",
-                    "local_browser": "Peidiwch â rhedeg ar weinydd Selenium o bell, defnyddiwch osodiad lleol o Chrome yn lle",
-                    "icon_color_mapping": "JSON i fapio Math y Bin ar gyfer Lliw ac Eicon gweler: https://github.com/robbrad/UKBinCollectionData",
-                    "submit": "Cyflwyno"
+                    "name": "Enw ar gyfer y cyfeiriad hwn",
+                    "council": "Cyngor",
+                    "auto_refresh_enabled": "Nôl dyddiadau newydd yn awtomatig",
+                    "url": "Cyfeiriad gwe",
+                    "uprn": "UPRN",
+                    "postcode": "Cod post",
+                    "number": "Rhif neu enw'r tŷ",
+                    "usrn": "USRN",
+                    "web_driver": "Cyfeiriad Selenium",
+                    "headless": "Rhedeg y porwr heb ffenestr",
+                    "local_browser": "Defnyddio porwr ar y peiriant hwn",
+                    "timeout": "Aros hiraf (eiliadau)",
+                    "update_interval": "Oriau rhwng diweddariadau",
+                    "icon_color_mapping": "Eiconau a lliwiau (JSON)"
                 },
-                "description": "Cyfeiriwch at gofnod [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) eich cyngor am fanylion ar beth i'w nodi.\n\n{help}"
+                "data_description": {
+                    "name": "Fe'i defnyddir yn enwau eich synwyryddion, er enghraifft Cartref.",
+                    "council": "Os dewiswch un gwahanol, gofynnir i chi am ei fanylion nesaf.",
+                    "auto_refresh_enabled": "Os yw wedi'i ddiffodd, dim ond wrth gychwyn a thrwy'r weithred adnewyddu â llaw y caiff dyddiadau eu nôl.",
+                    "url": "Y dudalen gyda'ch casgliadau biniau. Mae'r nodyn uchod yn dweud beth i'w roi.",
+                    "uprn": "Y rhif sy'n adnabod eich eiddo.",
+                    "number": "Fel y mae'r cyngor yn ei ysgrifennu yn eich cyfeiriad.",
+                    "usrn": "Y rhif sy'n adnabod eich stryd.",
+                    "web_driver": "Mae angen porwr ar wefan y cyngor hwn. Rhowch gyfeiriad llawn eich gweinydd Selenium, gyda'i borth (4444 fel arfer).",
+                    "headless": "Gadewch hwn ymlaen oni bai eich bod am ei wylio'n gweithio.",
+                    "local_browser": "Mae'n defnyddio Chrome neu Chromium sydd wedi'i osod gyda Home Assistant yn lle gweinydd Selenium.",
+                    "timeout": "Codwch hwn os yw gwefan y cyngor yn araf neu os oes angen porwr arni.",
+                    "update_interval": "Anaml y mae dyddiadau'n newid, felly mae 12 yn ddigon i'r rhan fwyaf o bobl.",
+                    "icon_color_mapping": "Mae'n haws newid y rhain gyda Ffurfweddu."
+                }
+            },
+            "found": {
+                "title": "Ai'r rhain yw eich biniau?",
+                "description": "Rhoddodd y cyngor y casgliadau nesaf hyn:\n\n{bins}",
+                "menu_options": {
+                    "save": "Ie, cadw",
+                    "edit_details": "Na, newid y manylion"
+                }
+            },
+            "not_found": {
+                "title": "Ni chafwyd hyd i finiau",
+                "description": "Ni roddodd y manylion hyn unrhyw gasgliadau:\n\n> {problem}\n\nEfallai eu bod yn anghywir, neu fod gwefan y cyngor i lawr. Os cadwch beth bynnag, bydd yn dal i geisio.",
+                "menu_options": {
+                    "edit_details": "Newid y manylion",
+                    "save": "Cadw beth bynnag"
+                }
             }
         },
         "error": {
             "name": "Rhowch enw lleoliad os gwelwch yn dda",
             "council": "Dewiswch gyngor os gwelwch yn dda",
-            "selenium_unavailable": "❌ Nid yw gweinydd Selenium ar gael. Sicrhewch ei fod yn rhedeg yn http://localhost:4444 neu http://selenium:4444. [Canllaw Gosod](https://example.com/selenium-setup)",
-            "chromium_not_found": "❌ Nid yw porwr Chromium wedi'i osod. Gosodwch Chromium neu Google Chrome os gwelwch yn dda. [Canllaw Gosod](https://example.com/chromium-install)"
+            "invalid_json": "Nid yw hwn yn JSON dilys. Gwiriwch y cromfachau, y dyfynodau a'r atalnodau, neu gadewch ef yn wag.",
+            "duplicate_entry": "Mae gennych gofnod â'r enw hwn eisoes. Dewiswch un arall."
+        },
+        "progress": {
+            "check_details": "Yn gofyn i'r cyngor am eich casgliadau. Gall hyn gymryd munud, neu fwy os oes angen porwr ar y cyngor."
+        },
+        "abort": {
+            "councils_unavailable": "Nid oedd modd lawrlwytho'r rhestr o gynghorau. Gwiriwch eich cysylltiad rhyngrwyd a rhowch gynnig arall arni.",
+            "reconfigure_failed": "Nid yw'r cofnod hwn yn bodoli mwyach.",
+            "reconfigure_successful": "Wedi'i gadw. Bydd y dyddiadau newydd yn ymddangos cyn hir."
         }
     },
     "options": {
         "step": {
             "init": {
+                "title": "Eich biniau",
+                "menu_options": {
+                    "merge": "Cyfuno dau enw ar yr un bin",
+                    "undo": "Dadwneud cyfuniad",
+                    "appearance": "Gosod eicon a lliw bin",
+                    "reliability": "Dewis beth sy'n digwydd pan fydd dyddiadau ar goll"
+                }
+            },
+            "merge": {
+                "title": "Cyfuno dau enw ar yr un bin",
+                "description": "Defnyddiwch hwn pan fydd y cyngor yn rhoi dau enw ar un bin, fel un gwahanol dros y Nadolig.",
                 "data": {
-                    "auto_refresh_enabled": "Adnewyddu'r synhwyrydd yn awtomatig"
+                    "name": "Yr enw hwn",
+                    "into": "yw'r un bin â"
+                },
+                "data_description": {
+                    "name": "Mae ei synwyryddion yn peidio â diweddaru.",
+                    "into": "Mae ei synwyryddion yn parhau, gyda dyddiadau'r ddau."
+                }
+            },
+            "confirm_merge": {
+                "title": "Gwirio cyn cyfuno",
+                "description": "**Bydd yr enwau hyn yn un bin:**\n{names}\n\n**Mae'n cadw synwyryddion:** {kept}\n\n**Dyddiadau nesaf:**\n{dates}\n\n**Bydd y rhain yn peidio â diweddaru.** Chwiliwch am awtomeiddiadau neu ddangosfyrddau sy'n eu defnyddio:\n{old_entities}\n\nMae'r hanes blaenorol yn aros gyda phob hen synhwyrydd. Gallwch ddadwneud hyn yn nes ymlaen yn Ffurfweddu.",
+                "data": {
+                    "remove_old": "Dileu'r synwyryddion sy'n peidio â diweddaru hefyd"
+                },
+                "data_description": {
+                    "remove_old": "Gadewch hwn wedi'i ddiffodd i gadw eu hanes. Gallwch eu dileu yn nes ymlaen."
+                }
+            },
+            "undo": {
+                "title": "Dadwneud cyfuniad",
+                "description": "Bydd pob enw a ddewiswch yn dod yn fin ar wahân eto.",
+                "data": {
+                    "names": "Cyfuniadau i'w dadwneud"
+                },
+                "data_description": {
+                    "names": "Bydd eu synwyryddion yn dechrau diweddaru eto."
+                }
+            },
+            "appearance": {
+                "title": "Gosod eicon a lliw bin",
+                "data": {
+                    "bin": "Bin"
+                }
+            },
+            "bin_appearance": {
+                "title": "{bin}",
+                "description": "Cliriwch flwch i fynd yn ôl i'r rhagosodiad.",
+                "data": {
+                    "icon": "Eicon",
+                    "color": "Lliw"
+                },
+                "data_description": {
+                    "color": "Unrhyw destun, fel glas. Fe'i dangosir gan synhwyrydd lliw'r bin."
+                }
+            },
+            "reliability": {
+                "title": "Pan fydd dyddiadau ar goll",
+                "data": {
+                    "match_notes": "Trin y biniau hyn fel yr un bin pan fydd y cyngor yn ychwanegu nodyn mewn cromfachau",
+                    "keep_paused": "Cadw synwyryddion y biniau hyn tra nad oes dim wedi'i drefnu",
+                    "keep_dates": "Dal i ddangos y dyddiadau diwethaf sy'n hysbys pan na ellir cyrraedd y cyngor"
+                },
+                "data_description": {
+                    "match_notes": "Er enghraifft, byddai \"Blue bin (Easter)\" yn cyfrif fel \"Blue bin\".",
+                    "keep_paused": "Defnyddiol ar gyfer gwastraff gardd sy'n stopio dros y gaeaf. Heb hyn, ni fydd y synwyryddion ar gael ar ôl ailgychwyn.",
+                    "keep_dates": "Mae'r synhwyrydd Action Needed yn dal i ddweud wrthych pan fydd y dyddiadau'n rhai a gadwyd."
                 }
             }
+        },
+        "error": {
+            "same_bin": "Yr un bin yw'r rheini eisoes. Dewiswch ddau wahanol, neu dadwnewch eu cyfuniad yn gyntaf.",
+            "matched_by_note": "Byddai {names} yn dal wedi'i gyfuno, gan fod nodiadau mewn cromfachau yn cael eu paru ar gyfer y bin hwnnw. Diffoddwch hynny'n gyntaf, o dan beth sy'n digwydd pan fydd dyddiadau ar goll.",
+            "would_merge": "Byddai hyn hefyd yn cyfuno {names}. Os yw hynny'n gywir, cyfunwch ef eich hun yn gyntaf er mwyn gwirio'r dyddiadau."
+        },
+        "abort": {
+            "no_bins": "Ni chafwyd hyd i finiau eto. Rhowch gynnig arall arni ar ôl i'r integreiddiad nôl dyddiadau."
+        }
+    },
+    "issues": {
+        "new_bin_name": {
+            "title": "{place}: ai un o'ch biniau chi yw \"{name}\"?",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "Enw bin newydd",
+                        "description": "Mae'r cyngor bellach yn rhestru **{name}**. Gall fod yn enw newydd ar fin sydd gennych eisoes.",
+                        "menu_options": {
+                            "same_bin": "Mae'n un o fy miniau",
+                            "different_bin": "Mae'n fin gwahanol"
+                        }
+                    },
+                    "same_bin": {
+                        "title": "Pa fin ydyw?",
+                        "description": "**{name}** yw'r un bin â:",
+                        "data": {
+                            "bin": "Bin",
+                            "keep_new": "Cadw synwyryddion yr enw newydd yn lle'r hen rai"
+                        },
+                        "data_description": {
+                            "keep_new": "Gadewch hwn wedi'i ddiffodd os yw eich awtomeiddiadau neu ddangosfyrddau yn defnyddio'r hen synwyryddion."
+                        }
+                    },
+                    "confirm_merge": {
+                        "title": "Gwirio cyn cyfuno",
+                        "description": "**Bydd yr enwau hyn yn un bin:**\n{names}\n\n**Mae'n cadw synwyryddion:** {kept}\n\n**Dyddiadau nesaf:**\n{dates}\n\n**Bydd y rhain yn peidio â diweddaru.** Chwiliwch am awtomeiddiadau neu ddangosfyrddau sy'n eu defnyddio:\n{old_entities}\n\nMae'r hanes blaenorol yn aros gyda phob hen synhwyrydd. Gallwch ddadwneud hyn yn nes ymlaen yn Ffurfweddu.",
+                        "data": {
+                            "remove_old": "Dileu'r synwyryddion sy'n peidio â diweddaru hefyd"
+                        },
+                        "data_description": {
+                            "remove_old": "Gadewch hwn wedi'i ddiffodd i gadw eu hanes. Gallwch eu dileu yn nes ymlaen."
+                        }
+                    }
+                },
+                "abort": {
+                    "not_running": "Nid yw'r integreiddiad yn rhedeg ar hyn o bryd. Rhowch gynnig arall arni pan ellir cyrraedd y cyngor.",
+                    "already_answered": "Mae hyn eisoes wedi'i drin."
+                }
+            }
+        },
+        "details_missing": {
+            "title": "{place}: mae angen mwy o fanylion ar y cyngor",
+            "description": "Ni fu modd nôl dyddiadau ers y diweddariad diwethaf, ac mae angen y canlynol ar y cyngor bellach: {details}.\n\nEwch i Gosodiadau > Dyfeisiau a gwasanaethau > UK Bin Collection Data, agorwch y ddewislen ar gyfer {place}, dewiswch Ailffurfweddu a'u llenwi."
+        },
+        "council_unavailable": {
+            "title": "{place}: dim dyddiadau biniau ers dros ddiwrnod",
+            "description": "Nid yw gwefan y cyngor wedi rhoi unrhyw ddyddiadau ers dros 24 awr. Efallai ei bod i lawr, neu ei bod wedi newid.\n\nMae hyn yn aml yn datrys ei hun. Os nad yw, chwiliwch am ddiweddariad i UK Bin Collection Data, yna gweld a oes rhywun eisoes wedi rhoi gwybod amdano yn {issues_url}."
         }
     }
 }
