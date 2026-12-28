@@ -20,6 +20,8 @@ COUNCIL_DETAILS = {
     "number": "house_number",
 }
 
+WIKI_URL = "https://github.com/robbrad/UKBinCollectionData/wiki/Councils"
+
 
 async def async_fetch_councils() -> dict[str, Any]:
     """Fetch the councils by key, with aliases, sorted. Empty if it cannot be fetched."""
@@ -54,3 +56,19 @@ def missing_details(council_info: dict[str, Any], entry_data: dict) -> list[str]
         for field, council_key in COUNCIL_DETAILS.items()
         if council_key in council_info and not entry_data.get(field)
     ]
+
+
+def council_settings(council: str, council_info: dict[str, Any]) -> dict[str, Any]:
+    """What an entry for this council must store, besides what the user types."""
+    settings = {"council": council}
+    if "original_parser" in council_info:
+        settings["original_parser"] = council_info["original_parser"]
+    if council_info.get("skip_get_url"):
+        settings["skip_get_url"] = True
+        settings["url"] = council_info.get("url", "")
+    return settings
+
+
+def council_help(council_info: dict[str, Any]) -> str:
+    """How to fill in this council's details, as Markdown."""
+    return council_info.get("wiki_note") or f"See [the council's notes]({WIKI_URL})."

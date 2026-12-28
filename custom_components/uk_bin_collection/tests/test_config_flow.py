@@ -158,9 +158,13 @@ async def proceed_through_config_flow(
     assert result["step_id"] == "council"
 
     # Complete the `council` step
-    result = await flow.async_step_council(user_input=user_input_council)
+    return await save_details(flow, user_input_council)
 
-    return result
+
+async def save_details(flow, user_input_council):
+    """Complete the `council` step, and save whatever the check of it finds."""
+    with patch.object(flow, "async_step_check_details", flow.async_step_save):
+        return await flow.async_step_council(user_input=user_input_council)
 
 
 @pytest.mark.asyncio
@@ -375,7 +379,7 @@ async def test_config_flow_missing_name(hass: HomeAssistant):
 
         assert result["type"] == data_entry_flow.FlowResultType.FORM
         assert result["step_id"] == "user"
-        assert result["errors"] == {"name": "Name is required."}
+        assert result["errors"] == {"name": "name"}
 
 
 async def test_config_flow_invalid_icon_color_mapping(hass: HomeAssistant):
@@ -398,7 +402,7 @@ async def test_config_flow_invalid_icon_color_mapping(hass: HomeAssistant):
         # Should return to the user step with an error
         assert result["type"] == data_entry_flow.FlowResultType.FORM
         assert result["step_id"] == "user"
-        assert result["errors"] == {"icon_color_mapping": "Invalid JSON format."}
+        assert result["errors"] == {"icon_color_mapping": "invalid_json"}
 
 
 async def test_config_flow_with_usrn(hass: HomeAssistant):
@@ -711,7 +715,7 @@ async def test_config_flow_missing_council(hass: HomeAssistant):
         # Should return to the user step with an error
         assert result["type"] == data_entry_flow.FlowResultType.FORM
         assert result["step_id"] == "user"
-        assert result["errors"] == {"council": "Council is required."}
+        assert result["errors"] == {"council": "council"}
 
 
 @pytest.mark.asyncio
@@ -811,7 +815,7 @@ async def test_reconfigure_flow_entry_missing(hass):
 
         # Assert that the flow aborts due to the missing config entry
         assert result["type"] == data_entry_flow.FlowResultType.ABORT
-        assert result["reason"] == "Reconfigure Failed"
+        assert result["reason"] == "reconfigure_failed"
 
 
 @pytest.mark.asyncio
@@ -954,7 +958,7 @@ async def test_async_step_user_council_data_unavailable(hass: HomeAssistant):
         result = await flow.async_step_user(user_input={})
 
         assert result["type"] == data_entry_flow.FlowResultType.ABORT
-        assert result["reason"] == "Council Data Unavailable"
+        assert result["reason"] == "councils_unavailable"
 
 
 @pytest.mark.asyncio
@@ -982,7 +986,7 @@ async def test_async_step_council_invalid_icon_color_mapping(hass: HomeAssistant
 
         assert result["type"] == data_entry_flow.FlowResultType.FORM
         assert result["step_id"] == "council"
-        assert result["errors"] == {"icon_color_mapping": "Invalid JSON format."}
+        assert result["errors"] == {"icon_color_mapping": "invalid_json"}
 
 
 @pytest.mark.asyncio
@@ -998,7 +1002,7 @@ async def test_async_step_reconfigure_entry_none(hass: HomeAssistant):
     result = await flow.async_step_reconfigure()
 
     assert result["type"] == data_entry_flow.FlowResultType.ABORT
-    assert result["reason"] == "Reconfigure Failed"
+    assert result["reason"] == "reconfigure_failed"
 
 
 async def test_async_step_reconfigure_confirm_user_input_none(hass: HomeAssistant):
@@ -1103,7 +1107,7 @@ async def test_async_step_reconfigure_confirm_invalid_json(hass: HomeAssistant):
         # Should return to the reconfigure_confirm step with an error
         assert result["type"] == data_entry_flow.FlowResultType.FORM
         assert result["step_id"] == "reconfigure_confirm"
-        assert result["errors"] == {"icon_color_mapping": "Invalid JSON format."}
+        assert result["errors"] == {"icon_color_mapping": "invalid_json"}
 
 
 @pytest.mark.asyncio
@@ -1145,7 +1149,7 @@ async def test_config_flow_with_auto_refresh_disabled(hass: HomeAssistant):
         assert result["step_id"] == "council"
 
         # Complete council step
-        result = await flow.async_step_council(user_input=user_input_council)
+        result = await save_details(flow, user_input_council)
         assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
         assert result["title"] == "Test Auto Refresh Off"
 
@@ -1200,7 +1204,7 @@ async def test_reconfigure_confirm_renames_legacy_key(hass: HomeAssistant):
         result = await flow.async_step_reconfigure_confirm(user_input=user_input)
 
         assert result["type"] == data_entry_flow.FlowResultType.ABORT
-        assert result["reason"] == "Reconfigure Successful"
+        assert result["reason"] == "reconfigure_successful"
         saved = hass.config_entries.async_update_entry.call_args.kwargs["data"]
         assert saved["auto_refresh_enabled"] is True
         assert "manual_refresh_only" not in saved

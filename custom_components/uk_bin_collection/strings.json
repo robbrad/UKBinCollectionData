@@ -10,7 +10,7 @@
                     "auto_refresh_enabled": "Enable automatic data refresh",
                     "icon_color_mapping": "JSON to map Bin Type for Colour and Icon (see documentation)"
                 },
-                "description": "Please see the documentation if your council isn't listed"
+                "description": "You'll see which bins were found before anything is saved."
             },
             "council": {
                 "title": "Provide council details",
@@ -27,7 +27,7 @@
                     "local_browser": "Don't run on remote Selenium server, use local install of Chrome instead",
                     "submit": "Submit"
                 },
-                "description": "Please refer to your council's wiki entry for details on what to enter.\n{selenium_message}"
+                "description": "{help}\n\n{selenium_message}"
             },
             "reconfigure_confirm": {
                 "title": "Update council details",
@@ -46,14 +46,38 @@
                     "icon_color_mapping": "JSON to map Bin Type for Colour and Icon (see documentation)",
                     "submit": "Submit"
                 },
-                "description": "Please refer to your council's wiki entry for details on what to enter."
+                "description": "{help}\n\nIf you choose a different council, you'll be asked for its details next."
+            },
+            "found": {
+                "title": "Are these your bins?",
+                "description": "The council gave these next collections:\n\n{bins}",
+                "menu_options": {
+                    "save": "Yes, save",
+                    "edit_details": "No, change the details"
+                }
+            },
+            "not_found": {
+                "title": "No bins found",
+                "description": "These details didn't give any collections:\n\n> {problem}\n\nThey may be wrong, or the council's website may be down. If you save anyway, it keeps trying.",
+                "menu_options": {
+                    "edit_details": "Change the details",
+                    "save": "Save anyway"
+                }
             }
         },
         "error": {
             "name": "Please enter a location name",
             "council": "Please select a council",
-            "selenium_unavailable": "Selenium server is not accessible. Please ensure it is running at localhost:4444 or selenium:4444",
-            "chromium_not_found": "Chromium browser is not installed. Please install Chromium or Google Chrome"
+            "invalid_json": "This isn't valid JSON. Check the brackets, quotes and commas, or leave it empty.",
+            "duplicate_entry": "You already have an entry with this name. Choose another."
+        },
+        "progress": {
+            "check_details": "Asking the council for your collections. This can take a minute, or longer if the council needs a browser."
+        },
+        "abort": {
+            "councils_unavailable": "The list of councils couldn't be downloaded. Check your internet connection and try again.",
+            "reconfigure_failed": "This entry no longer exists.",
+            "reconfigure_successful": "Saved. The new dates will appear shortly."
         }
     },
     "options": {

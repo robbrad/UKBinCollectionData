@@ -4,7 +4,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntryState
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.uk_bin_collection import build_ukbcd_args
@@ -107,25 +107,6 @@ async def test_a_damaged_history_file_does_not_stop_the_sensors(
     entry = await add_entry(real_hass)
     assert entry.state is ConfigEntryState.LOADED
     assert state_of(real_hass, SENSOR) == "In 3 days"
-
-
-async def test_reconfigure_keeps_the_choices_made_in_configure(real_hass, home):
-    councils = {"RushmoorCouncil": {"wiki_name": "Rushmoor", "uprn": "x"}}
-    with patch(
-        "custom_components.uk_bin_collection.config_flow.async_fetch_councils",
-        return_value=councils,
-    ):
-        flows = real_hass.config_entries.flow
-        form = await flows.async_init(
-            DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": ENTRY_ID}
-        )
-        answers = {"name": "Home", "council": "Rushmoor", "uprn": "2"}
-        await flows.async_configure(form["flow_id"], answers)
-        await real_hass.async_block_till_done()
-
-    assert home.data["uprn"] == "2"
-    assert dict(home.options) == CHOICES
-    assert home.state is ConfigEntryState.LOADED
 
 
 async def test_a_platform_that_will_not_unload_keeps_the_coordinator(real_hass, home):

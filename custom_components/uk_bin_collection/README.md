@@ -10,6 +10,7 @@ This integration allows you to configure the collection details for your local U
   - [Table of Contents](#table-of-contents)
   - [Step 1: Basic Setup](#step-1-basic-setup)
   - [Step 2: Council-Specific Details](#step-2-council-specific-details)
+    - [Checking Your Details](#checking-your-details)
     - [Selenium \& Chromium Checks](#selenium--chromium-checks)
   - [Changing Things Later](#changing-things-later)
   - [When a Council Changes a Bin's Name](#when-a-council-changes-a-bins-name)
@@ -57,6 +58,14 @@ After you provide the basic details, the next step requests council-specific inf
 | **timeout**        | Optional                     | Integer | Sets the request timeout in seconds. Defaults to `60` seconds and must be at least `10`. |
 | **update_interval**| Optional                     | Integer | The refresh frequency in hours. Defaults to `12` hours and must be at least `1`. |
 
+The form shows how to find each value for your council.
+
+### Checking Your Details
+
+Before anything is saved, the integration asks the council for your collections and shows the bins it found with their next dates. This can take a minute, or longer for a council that needs a browser.
+
+If the bins aren't yours, or none were found, you can go back and change the details. You can also save anyway, for example if the council's website is down. The integration then keeps trying.
+
 ### Selenium & Chromium Checks
 
 For councils that require Selenium (i.e. if the council configuration contains a `"web_driver"` key):
@@ -81,6 +90,8 @@ There are two places to change your settings, both under **Settings > Devices & 
 | **Configure** | How your bins are shown: merging names, icons and colours, and what happens when dates are missing. |
 
 Both reload the integration when you save.
+
+If you change your council or address in **Reconfigure**, the new details are checked first, as in setup. If you choose a different council, you are asked for its own details, and nothing from the old council is kept. The old council's sensors stay, unavailable, until you delete them.
 
 ---
 
