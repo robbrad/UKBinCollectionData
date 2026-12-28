@@ -1,4 +1,21 @@
 =======
+## 0.176.0 (2026-12-28)
+
+### Feat
+
+- **ha**: choose a bin's colour from a list
+- **ha**: explain every field and translate all the text
+- **ha**: check a council's details before saving them
+- **ha**: let users merge renamed bins and see when action is needed
+
+### Fix
+
+- **ha**: handle edge cases found in review
+
+### Refactor
+
+- **ha**: move the coordinator into its own module
+
 ## 0.175.0 (2026-12-28)
 
 ### BREAKING CHANGE
