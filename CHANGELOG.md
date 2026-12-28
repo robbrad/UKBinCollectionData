@@ -1,4 +1,62 @@
 =======
+## 0.175.0 (2026-12-28)
+
+### BREAKING CHANGE
+
+- Clackmannanshire and Stirling now need a house number or name. Mid Ulster
+takes a house number or name in place of the full address. Stratford-on-Avon needs a UPRN.
+East Herts bin names come from a new source, and Great Yarmouth no longer lists bulky
+collection slots.
+
+### Feat
+
+- add Trafford Council
+- **lewisham**: apply revised holiday collection days
+- add pendle borough council
+
+### Fix
+
+- late December pass (22 contributor PRs, issue fixes, Trafford) (#2413)
+- **cheshire-east**: read the whole year, not the next few jobs
+- address review findings in Edinburgh, Trafford and Stirling
+- **achieveforms**: read the closed-forms notice with the HTML parser
+- note the councils that now ask for more, or name bins differently
+- **edinburgh**: keep the street rounds when the live calendar only has a tree
+- report failed lookups instead of returning partial or wrong results
+- **hertsmere**: read alternating weeks from the council's calendars
+- **achieveforms**: get a lookup token for East Cambridgeshire and Torridge
+- **tower-hamlets**: stop the local form class shadowing the shared session
+- **ha**: offer newly needed inputs on the reconfigure form
+- **oxford**: skip the blank date the council sometimes lists first
+- **blackburn**: keep the checked calendar parser and add the postcode lookup
+- **lewisham**: keep the schedule when the holiday lookup can't help
+- **stirling**: keep the street when matching flats and named houses
+- **stirling**: match the address exactly and drop the unused Selenium input
+- **stirling**: request collections for the property, not the whole council area
+- add a timeout to the shared postcode check
+- close both copies of barking and dagenham's popup
+- brighton and hove sometimes returned no dates
+- st helens sometimes returned no dates
+- **southgloucestershirecouncil**: return AHP (nappy) collections and other dated services
+- read Edinburgh collections from the council's live calendar
+- keep good Greenwich holiday dates when one row is unreadable
+- skip "No change" rows in Royal Borough of Greenwich holiday dates
+- clackmannanshire must match the exact address
+- midlothian collections without a webdriver, with festive dates
+- stratford-on-avon needs only a uprn
+- read waltham forest collections without a webdriver
+- leave out bookable bulky slots for great yarmouth
+- great yarmouth returned dates for no address
+- **moray**: read next year's calendar as well as this year's
+- read blackburn collections from the new schedule page
+- read mid ulster collections from the council's bin calendar api
+- pick the nearest year for undated collection dates in four councils
+- **east-herts**: guard non-dict JSON root and whitespace descriptions
+- **east-herts**: use Cloud9 CitizenMobile API for bin collections
+- point north warwickshire and sandwell at their form pages
+- send the lookup token achieveforms councils now require
+- handle bank holiday notes in North Lincolnshire dates
+
 ## 0.174.3 (2026-12-22)
 
 ### Fix
