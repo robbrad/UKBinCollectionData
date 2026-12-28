@@ -3,10 +3,19 @@ import re
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import requests
+from bs4 import BeautifulSoup
 
 LOAD_TICKET = re.compile(r'"lookupLoadTicket"\s*:\s*"([^"]+)"')
 FORM_URI = re.compile(r'"form_uri"\s*:\s*"([^"]+)"')
 CLOSED = re.compile(r"unavailable|essential[\w ]{0,20}maintenance", re.I)
+
+
+def visible_text(page: str) -> str:
+    """The page's text as a visitor reads it, without its scripts."""
+    soup = BeautifulSoup(page, "html.parser")
+    for script in soup("script"):
+        script.decompose()
+    return soup.get_text(" ")
 
 
 class FormsClosedError(ValueError):
@@ -74,7 +83,7 @@ class AchieveFormsSession(requests.Session):
             if ticket and form_uri:
                 break
         if not ticket or not form_uri:
-            if CLOSED.search(re.sub(r"<script.*?</script>", "", text, flags=re.S)):
+            if CLOSED.search(visible_text(page.text)):
                 raise FormsClosedError(
                     "The council's online forms are closed at the moment. Try again later."
                 )
