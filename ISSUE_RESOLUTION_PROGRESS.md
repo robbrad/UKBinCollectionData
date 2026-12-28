@@ -1027,3 +1027,30 @@ East Renfrewshire, Great Yarmouth, Guildford, Cotswold, Chelmsford; West Oxfords
 commercial; Cherwell, Torbay and Midlothian not checked.
 Release-note lines for breaking changes: Carmarthenshire sensor names, Epping Forest (postcode to
 UPRN), Lancaster (already known).
+
+## Late December pass (28 Dec 2026)
+
+Run locally on willow. 22 of the 24 open contributor PRs were consolidated.
+
+Not taken: #2395 (Hyndburn: the new key was already on master, and the rest removed the
+single-address case) and #2396 (Gedling: master already reads the portal without a browser).
+
+### Fixed on top
+- Trafford added (#2386), Hertsmere alternating weeks (#2375), Oxford blank date (#2389),
+  East Cambridgeshire (#2404), the Home Assistant reconfigure form (#2377, #2373).
+- Found in review of the contributed code: Tower Hamlets recursed on every run; East
+  Cambridgeshire and Torridge never fetched the new AchieveForms token.
+
+### Still failing live, council side
+- Forms closed over Christmas: Tower Hamlets, Hartlepool, Highland, Anglesey, Perth and
+  Kinross, Stevenage, Cheshire West (says back on 29 Dec). Recheck these.
+- Lookup blocked or down: Mid Devon, Milton Keynes, Bolsover.
+- Lincoln and Plymouth: the form page gives no lookup token. Recheck.
+- Burnley: behind a login.
+
+### Follow-ups
+- Address matching that can still take the wrong house: Brighton and Hove, St Helens,
+  Greenwich, Moray.
+- Midlothian's festive changes and Trafford's and Hertsmere's calendar layouts need
+  rechecking next winter. Pendle has no offline test.
+- Hertsmere's NARROW calendar is untested: no address on it was found.
