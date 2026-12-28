@@ -103,9 +103,7 @@ class CouncilClass(AbstractGetBinDataClass):
                 "does not publish bin dates for it"
             )
 
-        rows = list(
-            self.run_lookup(session, sid, COLLECTIONS_LOOKUP, address).values()
-        )
+        rows = list(self.run_lookup(session, sid, COLLECTIONS_LOOKUP, address).values())
         if not rows:
             raise ValueError(f"No collections found for UPRN {user_uprn}")
 
@@ -131,15 +129,19 @@ class CouncilClass(AbstractGetBinDataClass):
         data = {"bins": []}
         for heading in soup.find_all("h5"):
             text = heading.find_next("p")
-            match = re.search(r"(\d{1,2}) ([A-Za-z]+)", text.get_text(" ") if text else "")
+            match = re.search(
+                r"(\d{1,2}) ([A-Za-z]+)", text.get_text(" ") if text else ""
+            )
             if not match:
                 continue
-            # No year is given: take the first such date from today on
-            date = datetime.strptime(
-                f"{match.group(1)} {match.group(2)} {today.year}", "%d %B %Y"
-            ).date()
+            # No year is given: take the nearest, so a date just gone stays past
+            # instead of turning into one next year
+            undated = datetime.strptime(
+                f"{match.group(1)} {match.group(2)} 2000", "%d %B %Y"
+            )
+            date = get_nearest_occurrence_from_day_month(undated).date()
             if date < today:
-                date = date.replace(year=today.year + 1)
+                continue
             entry = {
                 "type": heading.get_text(strip=True),
                 "collectionDate": date.strftime(date_format),

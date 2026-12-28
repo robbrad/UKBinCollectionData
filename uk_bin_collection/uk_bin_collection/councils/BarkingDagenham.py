@@ -58,10 +58,12 @@ class CouncilClass(AbstractGetBinDataClass):
                 )
                 # The page can hold two copies of it, one on top of the other,
                 # so a normal click on the first is intercepted by the second.
-                for dismiss_btn in driver.find_elements(
-                    By.CSS_SELECTOR, ".prefix-overlay-action-dismiss"
-                ):
-                    driver.execute_script("arguments[0].click();", dismiss_btn)
+                # One script, so that closing one copy cannot leave a stale
+                # reference to the other.
+                driver.execute_script(
+                    "document.querySelectorAll('.prefix-overlay-action-dismiss')"
+                    ".forEach(button => button.click());"
+                )
             except TimeoutException:
                 pass
 

@@ -9,6 +9,10 @@ FORM_URI = re.compile(r'"form_uri"\s*:\s*"([^"]+)"')
 CLOSED = re.compile(r"unavailable|essential[\w ]{0,20}maintenance", re.I)
 
 
+class FormsClosedError(ValueError):
+    """The council has taken its online forms offline."""
+
+
 class AchieveFormsSession(requests.Session):
     """
     A requests session for councils on Granicus AchieveForms.
@@ -71,7 +75,7 @@ class AchieveFormsSession(requests.Session):
                 break
         if not ticket or not form_uri:
             if CLOSED.search(re.sub(r"<script.*?</script>", "", text, flags=re.S)):
-                raise ValueError(
+                raise FormsClosedError(
                     "The council's online forms are closed at the moment. Try again later."
                 )
             return None

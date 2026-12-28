@@ -4,7 +4,10 @@ from datetime import datetime
 
 import requests
 
-from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
+from uk_bin_collection.uk_bin_collection.achieve_forms import (
+    AchieveFormsSession,
+    FormsClosedError,
+)
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -81,9 +84,7 @@ class CouncilClass(AbstractGetBinDataClass):
                     "Uprn": {
                         "value": user_uprn,
                     },
-                    "NextCollectionFromDate": {
-                        "value": from_date.strftime("%Y-%m-%d")
-                    },
+                    "NextCollectionFromDate": {"value": from_date.strftime("%Y-%m-%d")},
                 },
             },
         }
@@ -131,6 +132,8 @@ class CouncilClass(AbstractGetBinDataClass):
                             {"type": bin_type, "collectionDate": date}
                         )
 
+            except FormsClosedError:
+                raise
             except requests.RequestException as e:
                 logger.error("API request failed: %s", e)
                 continue

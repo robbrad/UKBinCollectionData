@@ -75,6 +75,11 @@ class CouncilClass(AbstractGetBinDataClass):
             r = s.post(API_URL, json=payload, headers=headers, params=params)
             r.raise_for_status()
             data = r.json()
+            if data.get("status") == "error":
+                raise ValueError(
+                    "Mid Devon's lookup is not working at the moment: "
+                    f"{data.get('error', {}).get('message', 'unknown error')}"
+                )
             rows_data = data["integration"]["transformed"]["rows_data"]
             if isinstance(rows_data, dict):
                 date = datetime.strptime(rows_data["0"]["display"], "%d-%b-%y")

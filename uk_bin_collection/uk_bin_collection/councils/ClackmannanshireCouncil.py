@@ -29,7 +29,9 @@ class CouncilClass(AbstractGetBinDataClass):
         response.raise_for_status()
 
         soup = BeautifulSoup(response.text, "html.parser")
-        links = soup.find_all("a", href=re.compile(r"/environment/wastecollection/id/\d+/"))
+        links = soup.find_all(
+            "a", href=re.compile(r"/environment/wastecollection/id/\d+/")
+        )
 
         if not links:
             raise ValueError("No addresses found for postcode")
@@ -57,23 +59,22 @@ class CouncilClass(AbstractGetBinDataClass):
 
         for ics_link in ics_links:
             ics_url = base_url + ics_link["href"]
-            try:
-                upcoming = events(ics_url, start=now, end=future)
-                for event in sorted(upcoming, key=lambda e: e.start):
-                    if event.summary and event.start:
-                        bin_type = event.summary.strip()
-                        collection_date = event.start.date().strftime(date_format)
-                        key = (bin_type, collection_date)
-                        if key not in seen:
-                            seen.add(key)
-                            data["bins"].append(
-                                {
-                                    "type": bin_type,
-                                    "collectionDate": collection_date,
-                                }
-                            )
-            except Exception:
-                continue
+            # A calendar that cannot be read fails the run: leaving it out would
+            # drop that bin without saying so
+            upcoming = events(ics_url, start=now, end=future)
+            for event in sorted(upcoming, key=lambda e: e.start):
+                if event.summary and event.start:
+                    bin_type = event.summary.strip()
+                    collection_date = event.start.date().strftime(date_format)
+                    key = (bin_type, collection_date)
+                    if key not in seen:
+                        seen.add(key)
+                        data["bins"].append(
+                            {"type": bin_type, "collectionDate": collection_date}
+                        )
+
+        if not data["bins"]:
+            raise ValueError("No upcoming collections found in the council calendars")
 
         data["bins"].sort(
             key=lambda x: datetime.strptime(x.get("collectionDate"), date_format)
