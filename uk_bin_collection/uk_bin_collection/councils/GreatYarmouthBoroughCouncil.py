@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 from datetime import date, datetime
@@ -17,7 +18,6 @@ FORM_PREFIX = "WASTECOLLECTIONCALENDARV2_ADDRESS"
 REQUEST_TIMEOUT_SECONDS = 90
 
 BIN_TYPES = {
-    "bulky": "Bulky Collection",
     "green": "Recycling",
     "black": "General Waste",
     "brown": "Garden Waste",
@@ -49,9 +49,35 @@ def parse_collection_date(text: str, today: date) -> date:
     raise ValueError(f"Could not work out the year of collection date '{text}'")
 
 
+def selected_address_variables(html: str, postcode: str, address: dict) -> str:
+    """
+    Return the form's variables with this address selected, encoded as the page sends them.
+
+    The form takes the chosen address from here, not from its visible fields. Without it the
+    results are for no address at all and change from one request to the next.
+    """
+    match = re.search(r'SerializedVariables\s*=\s*"([^"]+)"', html)
+    if not match:
+        raise ValueError("Could not find the variables of the waste collection form")
+    variables = {
+        name: variable
+        for name, variable in json.loads(base64.b64decode(match.group(1))).items()
+        if variable.get("scope") == "SERVERCLIENTWITHUPDATE"
+    }
+    for name, value in {
+        "ALcurrentSearch": postcode,
+        "ALcurrentUPRN": address["uprn"],
+        "ALcurrentRecord": address,
+    }.items():
+        variables[name] = {"value": value, "scope": "SERVERCLIENTWITHUPDATE"}
+    return base64.b64encode(json.dumps(variables).encode()).decode()
+
+
 def parse_collections(html: str, today: date) -> dict:
     """Return the next collection of each bin type from the results page."""
     soup = BeautifulSoup(html, "html.parser")
+    if re.search(r"collections scheduled for\s*:", soup.get_text(" ")):
+        raise ValueError("The council's results page did not recognise the address")
     next_collections: dict[str, dict] = {}
     for area in soup.select(".collection-area"):
         detail = area.select_one(".collection-detail")
@@ -62,6 +88,8 @@ def parse_collections(html: str, today: date) -> dict:
             detail.select_one("b").get_text(strip=True), today
         )
         description = detail.get_text(separator=" ", strip=True).lower()
+        if "available for a bulky" in description:
+            continue  # a slot the resident could book, not a collection
         alt_text = (image.get("alt", "") if image else "").lower()
         for key, name in BIN_TYPES.items():
             if key in alt_text or key in description:
@@ -98,7 +126,8 @@ class CouncilClass(AbstractGetBinDataClass):
         session = cffi_requests.Session(impersonate="chrome")
         response = session.get(FORM_PAGE, timeout=REQUEST_TIMEOUT_SECONDS)
         response.raise_for_status()
-        soup = BeautifulSoup(response.text, "html.parser")
+        form_html = response.text
+        soup = BeautifulSoup(form_html, "html.parser")
         form = soup.find("form", action=re.compile("processsubmission"))
         button = form.find("button", attrs={"name": re.compile("FORMACTION_NEXT$")})
         fields = {
@@ -135,6 +164,9 @@ class CouncilClass(AbstractGetBinDataClass):
                 f"{FORM_PREFIX}_TOWN": address["town"],
                 f"{FORM_PREFIX}_COUNTY": address["county"],
                 f"{FORM_PREFIX}_POSTCODE": address["postcode"],
+                f"{FORM_PREFIX.rsplit('_', 1)[0]}_VARIABLES": selected_address_variables(
+                    form_html, user_postcode, address
+                ),
             }
         )
         response = session.post(

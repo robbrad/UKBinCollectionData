@@ -1,4 +1,4 @@
-"""East Herts reads bin days from an AchieveForms lookup; these pin that flow."""
+"""East Herts reads bin days from the Cloud9 CitizenMobile API; these pin that flow."""
 
 from unittest.mock import MagicMock, patch
 
@@ -10,61 +10,76 @@ MODULE_PATH = "uk_bin_collection.uk_bin_collection.councils.EastHertsCouncil"
 TEST_UPRN = "10023088183"
 
 
-def _session_answering(lookup_body):
-    session = MagicMock()
-    session.get.return_value.json.return_value = {"auth-session": "test-sid"}
-    session.post.return_value.json.return_value = lookup_body
-    return session
-
-
-def _run_with(lookup_body):
-    session = _session_answering(lookup_body)
-    with patch(f"{MODULE_PATH}.requests.session", return_value=session):
+def _run_with(payload):
+    response = MagicMock()
+    response.json.return_value = payload
+    with patch(f"{MODULE_PATH}.requests.get", return_value=response) as mock_get:
         result = EastHertsCouncil.CouncilClass().parse_data("", uprn=TEST_UPRN)
-    return result, session
+    return result, mock_get
 
 
-def _lookup_returning(rows):
-    return {"integration": {"transformed": {"rows_data": {"0": rows}}}}
-
-
-# Shaped like the council's live answer on 2026-11-06, including the
-# whitespace it now wraps around each service name.
-LIVE_ROWS = {
-    "RecyclingServiceName": "\n                Mixed Recycling (Black)\n            ",
-    "RecyclingNextDate": "Tuesday 17th November",
-    "RecyclingImageURL": "",
-    "RefuseServiceName": "\n                Refuse (Purple)\n            ",
-    "RefuseNextDate": "Tuesday 10th November",
-    "RefuseImageURL": "",
+LIVE_PAYLOAD = {
+    "WasteCollectionDates": {
+        "UPRN": "010023088183",
+        "Container1CollectionDetails": {
+            "ContainerDescription": "Non-recyclable refuse bin",
+            "CollectionDate": "2027-01-13T00:00:00",
+        },
+        "Container2CollectionDetails": {
+            "ContainerDescription": "Mixed recycling bin",
+            "CollectionDate": "2026-12-31T00:00:00",
+        },
+        "Container3CollectionDetails": None,
+    }
 }
 
 
-def test_it_queries_the_lookup_the_council_form_uses_now():
-    _, session = _run_with(_lookup_returning(LIVE_ROWS))
+def test_it_queries_the_cloud9_openapi_endpoint():
+    _, mock_get = _run_with(LIVE_PAYLOAD)
 
-    params = session.post.call_args.kwargs["params"]
-    assert params["id"] == "6accfd6441228"
-
-
-def test_a_council_error_body_is_reported_with_the_councils_message():
-    with pytest.raises(ValueError, match="User Package  Not Found"):
-        _run_with({"error": "User Package  Not Found"})
+    called_url = mock_get.call_args.args[0]
+    assert called_url == (
+        "https://apps.cloud9technologies.com/eastherts/citizenmobile/"
+        f"openapi/wastecollections/{TEST_UPRN}"
+    )
 
 
-def test_service_names_are_returned_without_surrounding_whitespace():
-    result, _ = _run_with(_lookup_returning(LIVE_ROWS))
+def test_bins_are_parsed_and_sorted_by_collection_date():
+    result, _ = _run_with(LIVE_PAYLOAD)
 
-    assert {bin_["type"] for bin_ in result["bins"]} == {
-        "Mixed Recycling (Black)",
-        "Refuse (Purple)",
-    }
-
-
-def test_bins_are_sorted_by_collection_date():
-    result, _ = _run_with(_lookup_returning(LIVE_ROWS))
-
-    assert [bin_["type"] for bin_ in result["bins"]] == [
-        "Refuse (Purple)",
-        "Mixed Recycling (Black)",
+    assert result["bins"] == [
+        {"type": "Mixed recycling bin", "collectionDate": "31/12/2026"},
+        {"type": "Non-recyclable refuse bin", "collectionDate": "13/01/2027"},
     ]
+
+
+def test_empty_collections_raise_value_error():
+    empty_payload = {
+        "WasteCollectionDates": {
+            "UPRN": "000000000000",
+            "Container1CollectionDetails": None,
+        }
+    }
+    with pytest.raises(ValueError, match="returned no collections"):
+        _run_with(empty_payload)
+
+
+def test_whitespace_description_falls_back_to_unknown_bin():
+    payload = {
+        "WasteCollectionDates": {
+            "Container1CollectionDetails": {
+                "ContainerDescription": "   ",
+                "CollectionDate": "2027-01-13T00:00:00",
+            }
+        }
+    }
+    result, _ = _run_with(payload)
+    assert result["bins"] == [
+        {"type": "Unknown Bin", "collectionDate": "13/01/2027"},
+    ]
+
+
+@pytest.mark.parametrize("malformed_root", [None, [], "error"])
+def test_non_dict_root_raises_value_error(malformed_root):
+    with pytest.raises(ValueError, match="Invalid data returned"):
+        _run_with(malformed_root)

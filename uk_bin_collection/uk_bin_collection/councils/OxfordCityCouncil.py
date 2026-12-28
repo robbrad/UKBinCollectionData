@@ -25,7 +25,9 @@ class CouncilClass(AbstractGetBinDataClass):
         URI = "https://www.oxford.gov.uk/xfp/form/142#q6ad4e3bf432c83230a0347a6eea6c805c672efeb_0"
 
         session = requests.Session()
-        session.headers.update({'User-Agent': 'HomeAssistant UK Bin Collection integration'})
+        session.headers.update(
+            {"User-Agent": "HomeAssistant UK Bin Collection integration"}
+        )
         token_response = session.get(session_uri)
         soup = BeautifulSoup(token_response.text, "html.parser")
         token = soup.find("input", {"name": "__token"}).attrs["value"]
@@ -42,29 +44,38 @@ class CouncilClass(AbstractGetBinDataClass):
         collection_response = session.post(URI, data=form_data)
 
         soup = BeautifulSoup(collection_response.text, "html.parser")
-        #print(soup)
+        # print(soup)
 
         for editor_div in soup.find_all("div", class_="editor"):
-          for paragraph in editor_div.find_all("p"):
-            matches = re.match(r"^Your next (\w+) collections: (.*)", paragraph.text)
-            if matches:
-                collection_type, date_string = matches.groups()
-                parts = date_string.split(', ', 1)
-                try:
-                    date = datetime.strptime(parts[0], "%A %d %B %Y").date()
-                except ValueError:
-                    date = datetime.strptime(parts[0], "%A %d %b %Y").date()
+            for paragraph in editor_div.find_all("p"):
+                matches = re.match(
+                    r"^Your next (\w+) collections: (.*)", paragraph.text
+                )
+                if matches:
+                    collection_type, date_string = matches.groups()
+                    # The council leaves a date blank when it has none to give,
+                    # e.g. "Your next garden collections:    , Friday 15 January 2027"
+                    date_text = next(
+                        (d.strip() for d in date_string.split(",") if d.strip()), None
+                    )
+                    if not date_text:
+                        continue
+                    try:
+                        date = datetime.strptime(date_text, "%A %d %B %Y").date()
+                    except ValueError:
+                        date = datetime.strptime(date_text, "%A %d %b %Y").date()
 
-                dict_data = {
-                    "type": collection_type,
-                    "collectionDate": date.strftime("%d/%m/%Y"),
-                }
-                bindata["bins"].append(dict_data)
+                    dict_data = {
+                        "type": collection_type,
+                        "collectionDate": date.strftime("%d/%m/%Y"),
+                    }
+                    bindata["bins"].append(dict_data)
+
+        if not bindata["bins"]:
+            raise ValueError(f"No collections found for UPRN {user_uprn}")
 
         bindata["bins"].sort(
             key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
         )
 
         return bindata
-
-

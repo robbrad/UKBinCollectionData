@@ -51,12 +51,19 @@ class CouncilClass(AbstractGetBinDataClass):
             # of the page and intercepts clicks/typing on everything below
             # it, including the cookie banner's own buttons.
             try:
-                dismiss_btn = WebDriverWait(driver, 5).until(
+                WebDriverWait(driver, 5).until(
                     EC.element_to_be_clickable(
                         (By.CSS_SELECTOR, ".prefix-overlay-action-dismiss")
                     )
                 )
-                dismiss_btn.click()
+                # The page can hold two copies of it, one on top of the other,
+                # so a normal click on the first is intercepted by the second.
+                # One script, so that closing one copy cannot leave a stale
+                # reference to the other.
+                driver.execute_script(
+                    "document.querySelectorAll('.prefix-overlay-action-dismiss')"
+                    ".forEach(button => button.click());"
+                )
             except TimeoutException:
                 pass
 

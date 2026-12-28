@@ -1529,7 +1529,7 @@ def test_build_reconfigure_schema(hass):
         "url": "https://example.com",
         "icon_color_mapping": "{}",
     }
-    schema = flow.build_reconfigure_schema(existing_data, "Council Test")
+    schema = flow.build_reconfigure_schema(existing_data, "Council Test", {})
     assert isinstance(schema, vol.Schema)
     schema_dict = schema.schema
     assert "name" in schema_dict
@@ -1629,3 +1629,20 @@ def test_is_valid_json_options():
     invalid = '{"key": "value",}'  # trailing comma
     assert UkBinCollectionOptionsFlowHandler.is_valid_json(valid) is True
     assert UkBinCollectionOptionsFlowHandler.is_valid_json(invalid) is False
+
+
+def test_reconfigure_offers_inputs_the_council_now_needs():
+    """An entry made before a council needed a house number can be given one."""
+    flow = UkBinCollectionConfigFlow()
+    flow.council_options = ["Council Test"]
+    existing_data = {"name": "Home", "council": "CouncilTest", "postcode": "AB1 2CD"}
+
+    schema = flow.build_reconfigure_schema(
+        existing_data,
+        "Council Test",
+        {"postcode": "AB1 2CD", "house_number": "1"},
+    )
+
+    offered = {str(key) for key in schema.schema}
+    assert {"postcode", "number"} <= offered
+    assert "uprn" not in offered

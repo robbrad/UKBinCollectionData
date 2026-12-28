@@ -1,7 +1,7 @@
 import time
 
-import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -26,7 +26,7 @@ class CouncilClass(AbstractGetBinDataClass):
         AUTH_TEST = f"{BASE_URL}/apibroker/domain/elmbridge-self.achieveservice.com"
         API_URL = f"{BASE_URL}/apibroker/runLookup"
 
-        self._session = requests.Session()
+        self._session = AchieveFormsSession()
         r = self._session.get(INTIAL_URL)
         r.raise_for_status()
         params: dict[str, str | int] = {

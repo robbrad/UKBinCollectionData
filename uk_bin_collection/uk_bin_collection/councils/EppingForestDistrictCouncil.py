@@ -3,8 +3,8 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import check_uprn, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -21,7 +21,7 @@ class CouncilClass(AbstractGetBinDataClass):
             raise ValueError("Epping Forest requires a valid property UPRN")
 
         # Reuse the anonymous session pattern used by Watford and East Herts.
-        with requests.Session() as session:
+        with AchieveFormsSession() as session:
             session.headers.update(
                 {
                     "Accept": "application/json",

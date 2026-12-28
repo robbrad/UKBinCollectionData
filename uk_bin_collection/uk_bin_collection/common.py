@@ -42,7 +42,8 @@ def check_postcode(postcode: str):
         :param postcode: Postcode to parse
     """
     postcode_api_url = "https://api.postcodes.io/postcodes/"
-    postcode_api_response = requests.get(f"{postcode_api_url}{postcode}")
+    # Without a timeout, requests waits forever for a server that stops answering
+    postcode_api_response = requests.get(f"{postcode_api_url}{postcode}", timeout=30)
 
     if postcode_api_response.status_code != 200:
         val_error = json.loads(postcode_api_response.text)
@@ -159,6 +160,16 @@ def remove_ordinal_indicator_from_date_string(date_string: str) -> str:
     """
     ord_day_pattern = re.compile(r"(?<=\d)(st|nd|rd|th)")
     return re.compile(ord_day_pattern).sub("", date_string)
+
+
+def remove_bracketed_text(text: str) -> str:
+    """
+    Remove any text in round brackets, along with the whitespace before it.
+    Councils often add notes to dates, such as "(BH)", "(*)" or "(Today)".
+    E.g. Monday 28 December (BH) -> Monday 28 December
+    :rtype: str
+    """
+    return re.sub(r"\s*\([^()]*\)", "", text).strip()
 
 
 def parse_header(raw_header: str) -> dict:
@@ -301,6 +312,21 @@ def get_next_occurrence_from_day_month(date: datetime) -> datetime:
         date = pd.to_datetime(date) + pd.DateOffset(years=1)
 
     return date
+
+
+def get_nearest_occurrence_from_day_month(date: datetime) -> datetime:
+    """
+    Sets the year on a date that was published without one, picking whichever of
+    last, this or next year puts it closest to today.
+    """
+    today = datetime.now()
+    candidates = []
+    for year in (today.year - 1, today.year, today.year + 1):
+        try:
+            candidates.append(date.replace(year=year))
+        except ValueError:
+            continue  # 29 February outside a leap year
+    return min(candidates, key=lambda candidate: abs(candidate - today))
 
 
 def remove_alpha_characters(input_string: str) -> str:

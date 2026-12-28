@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-SCHEDULE_URL = "https://blackburn.gov.uk/waste-collection-schedule/view/{uprn}"
+SCHEDULE_URL = "https://blackburn.gov.uk/waste-collection-schedule"
 REQUEST_TIMEOUT_SECONDS = 30
 
 
@@ -46,13 +46,39 @@ def parse_collection_schedule(html: str, uprn: str, today: date) -> dict:
     return {"bins": bins}
 
 
+def find_uprn(postcode: str, paon: str) -> str:
+    """Resolve a UPRN from postcode and house number via the council's address list."""
+    response = requests.get(
+        f"{SCHEDULE_URL}/find",
+        params={"postcode": postcode},
+        headers={"User-Agent": get_scraper_user_agent()},
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    response.raise_for_status()
+    soup = BeautifulSoup(response.text, "html.parser")
+    options = [
+        (option["value"], option.get_text(strip=True))
+        for option in soup.select("select[name=uprn] option")
+        if option.get("value")
+    ]
+    if not options:
+        raise ValueError(f"No addresses found for postcode {postcode}")
+    return select_unique_address(options, paon, label=lambda option: option[1])[0]
+
+
 class CouncilClass(AbstractGetBinDataClass):
     def parse_data(self, page: str, **kwargs) -> dict:
         uprn = kwargs.get("uprn")
+        if not uprn:
+            postcode = kwargs.get("postcode")
+            paon = kwargs.get("paon") or kwargs.get("house_number")
+            check_postcode(postcode)
+            check_paon(paon)
+            uprn = find_uprn(postcode, paon)
         check_uprn(uprn)
 
         response = requests.get(
-            SCHEDULE_URL.format(uprn=uprn),
+            f"{SCHEDULE_URL}/view/{uprn}",
             headers={"User-Agent": get_scraper_user_agent()},
             timeout=REQUEST_TIMEOUT_SECONDS,
         )

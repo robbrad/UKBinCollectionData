@@ -80,8 +80,9 @@ def test_an_unrelated_link_is_not_matched():
 # it and the first panel claims every waste_image on the page, producing
 # duplicate bins with the wrong dates.
 
-from datetime import datetime as real_datetime
 from unittest.mock import MagicMock, patch
+
+from freezegun import freeze_time
 
 from uk_bin_collection.uk_bin_collection.councils import CeredigionCountyCouncil
 
@@ -137,14 +138,14 @@ def parse_results(html):
         )
 
 
+@freeze_time("2026-10-15")
 def test_every_schedule_panel_contributes_its_own_bins():
-    year = real_datetime.now().year
     assert parse_results(RESULTS_HTML) == {
         "bins": [
-            {"type": "Clear Recycling Bag", "collectionDate": f"19/10/{year}"},
-            {"type": "Food Waste", "collectionDate": f"19/10/{year}"},
-            {"type": "Non-Recyclable Waste", "collectionDate": f"02/11/{year}"},
-            {"type": "Glass Bottles and Jars", "collectionDate": f"02/11/{year}"},
+            {"type": "Clear Recycling Bag", "collectionDate": "19/10/2026"},
+            {"type": "Food Waste", "collectionDate": "19/10/2026"},
+            {"type": "Non-Recyclable Waste", "collectionDate": "02/11/2026"},
+            {"type": "Glass Bottles and Jars", "collectionDate": "02/11/2026"},
         ]
     }
 

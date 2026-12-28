@@ -124,6 +124,7 @@ class CouncilClass(AbstractGetBinDataClass):
                             + datetime.now().strftime("%Y"),
                             "%A, %d %B %Y",
                         )
+                        bin_date = get_nearest_occurrence_from_day_month(bin_date)
                         bin_types_wrapper = date.find_next_sibling("div")
                         # Matched on the full Bootstrap utility-class string
                         # before, which broke the moment the site added its

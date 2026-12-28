@@ -242,7 +242,7 @@
         "LAD24CD": "E06000008",
         "skip_get_url": true,
         "uprn": "100010733027",
-        "url": "https://www.blackburn.gov.uk",
+        "url": "https://www.blackburn.gov.uk/waste-collection-schedule",
         "wiki_name": "Blackburn with Darwen",
         "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
     },
@@ -587,10 +587,13 @@
         "wiki_note": "Chorley needs to be passed both a Postcode & UPRN to work. Find this on [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "ClackmannanshireCouncil": {
-        "postcode": "FK10 1EB",
+        "LAD24CD": "S12000005",
+        "house_number": "1",
+        "postcode": "FK10 3SL",
         "skip_get_url": true,
         "url": "https://www.clacks.gov.uk",
-        "wiki_name": "Clackmannanshire"
+        "wiki_name": "Clackmannanshire",
+        "wiki_note": "Pass the postcode and house number (or name)."
     },
     "CneSiarCouncil": {
         "house_number": "1",
@@ -926,9 +929,10 @@
         "house_number": "157",
         "postcode": "EH10 4AX",
         "skip_get_url": true,
+        "uprn": "906271387",
         "url": "https://www.edinburgh.gov.uk",
         "wiki_name": "City of Edinburgh",
-        "wiki_note": "Provide your postcode and house number (or street name). The scraper resolves your collection schedule automatically via the Edinburgh directory."
+        "wiki_note": "Provide your UPRN, postcode and house number. The UPRN is used to read your collections, including holiday changes, from the council's live calendar."
     },
     "ElmbridgeBoroughCouncil": {
         "LAD24CD": "E07000207",
@@ -1721,13 +1725,12 @@
     },
     "MidUlsterDistrictCouncil": {
         "LAD24CD": "N09000009",
-        "house_number": "20 HILLHEAD, STEWARTSTOWN, BT71 5HY",
+        "house_number": "20",
         "postcode": "BT71 5HY",
         "skip_get_url": true,
         "url": "https://www.midulstercouncil.org",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Mid Ulster",
-        "wiki_note": "Pass the full address of the house postcode as displayed on the site. This parser requires a Selenium webdriver."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If several addresses match, add the street and town, for example \"1 Hillhead, Stewartstown\". A UPRN also works."
     },
     "MiddlesbroughCouncil": {
         "LAD24CD": "E06000002",
@@ -1743,9 +1746,8 @@
         "postcode": "EH19 2EB",
         "skip_get_url": true,
         "url": "https://www.midlothian.gov.uk/info/1054/bins_and_recycling/343/bin_collection_days",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Midlothian",
-        "wiki_note": "Pass the house name/number wrapped in double quotes along with the postcode parameter. This council is behind Cloudflare Turnstile, which a headless browser cannot get past. It needs a real, visible Chrome window on the same machine, so it works from the CLI or API server on a desktop (or a Linux server with Xvfb and DISPLAY set) but NOT via a remote/headless Selenium grid, which is what the Home Assistant Selenium add-on provides."
+        "wiki_note": "Pass the postcode and house number in their respective parameters."
     },
     "MiltonKeynesCityCouncil": {
         "LAD24CD": "E06000042",
@@ -1955,7 +1957,6 @@
         "skip_get_url": true,
         "uprn": "10001179576",
         "url": "https://www.northwarks.gov.uk",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "North Warwickshire",
         "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
@@ -2527,7 +2528,6 @@
         "postcode": "FK9 4QA",
         "skip_get_url": true,
         "url": "https://www.stirling.gov.uk/bins-and-recycling/bin-collection-dates-search/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Stirling",
         "wiki_note": "Use the full address as it appears on the drop-down on the site when you search by postcode."
     },
@@ -2754,6 +2754,15 @@
         "wiki_name": "Tower Hamlets",
         "wiki_note": "Provide your UPRN, or your postcode and house number or name (-n). No web driver is needed."
     },
+    "TraffordCouncil": {
+        "LAD24CD": "E08000009",
+        "house_number": "43",
+        "postcode": "M41 6QX",
+        "skip_get_url": true,
+        "url": "https://apps.trafford.gov.uk/bincollections/",
+        "wiki_name": "Trafford",
+        "wiki_note": "Pass the postcode and house number (or name)."
+    },
     "TunbridgeWellsCouncil": {
         "LAD24CD": "E07000116",
         "skip_get_url": true,
@@ -2817,9 +2826,8 @@
         "house_number": "17 Chingford Road, Walthamstow",
         "postcode": "E17 4PW",
         "skip_get_url": true,
-        "uprn": "200001415697",
+        "uprn": "200001415717",
         "url": "https://portal.walthamforest.gov.uk/AchieveForms/?mode=fill&consentMessage=yes&form_uri=sandbox-publish://AF-Process-d62ccdd2-3de9-48eb-a229-8e20cbdd6393/AF-Stage-8bf39bf9-5391-4c24-857f-0dc2025c67f4/definition.json&process=1&process_uri=sandbox-processes://AF-Process-d62ccdd2-3de9-48eb-a229-8e20cbdd6393&process_id=AF-Process-d62ccdd2-3de9-48eb-a229-8e20cbdd6393",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Waltham Forest",
         "wiki_note": "Use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find your UPRN."
     },
@@ -3113,5 +3121,14 @@
         "url": "https://waste-api.york.gov.uk/api/Collections/GetBinCollectionDataForUprn/",
         "wiki_name": "York",
         "wiki_note": "Provide your UPRN."
+    },
+    "PendleBoroughCouncil": {
+        "LAD24CD": "E07000122",
+        "house_number": "60A",
+        "postcode": "BB8 0AD",
+        "skip_get_url": true,
+        "url": "https://www.pendle.gov.uk",
+        "wiki_name": "Pendle",
+        "wiki_note": "Pass the postcode and house number (or name)."
     }
 }

@@ -1,7 +1,7 @@
 import time
 
-import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -55,7 +55,7 @@ class CouncilClass(AbstractGetBinDataClass):
         rows_data = []
 
         for id in ids:
-            s = requests.session()
+            s = AchieveFormsSession()
             r = s.get(SESSION_URL)
             r.raise_for_status()
             session_data = r.json()
@@ -75,6 +75,11 @@ class CouncilClass(AbstractGetBinDataClass):
             r = s.post(API_URL, json=payload, headers=headers, params=params)
             r.raise_for_status()
             data = r.json()
+            if data.get("status") == "error":
+                raise ValueError(
+                    "Mid Devon's lookup is not working at the moment: "
+                    f"{data.get('error', {}).get('message', 'unknown error')}"
+                )
             rows_data = data["integration"]["transformed"]["rows_data"]
             if isinstance(rows_data, dict):
                 date = datetime.strptime(rows_data["0"]["display"], "%d-%b-%y")

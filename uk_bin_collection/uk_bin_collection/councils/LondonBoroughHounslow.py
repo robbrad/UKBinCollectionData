@@ -1,7 +1,7 @@
 import time
 
-import requests
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
@@ -17,16 +17,16 @@ class CouncilClass(AbstractGetBinDataClass):
     def parse_data(self, page: str, **kwargs) -> dict:
         """
         Fetches bin collection schedules for a property and returns them as structured bin data.
-        
+
         Parameters:
             page (str): Page HTML (not used by this implementation).
             uprn (str): Unique Property Reference Number passed via kwargs; used to query the council API for collections.
-        
+
         Returns:
             dict: A dictionary with key "bins" containing a list of collections. Each collection is a dict with:
                 - "type": collection type string from the API.
                 - "collectionDate": collection date formatted according to the module's date_format.
-        
+
         Raises:
             ValueError: If the API responses do not contain the expected data structure.
         """
@@ -45,7 +45,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "X-Requested-With": "XMLHttpRequest",
             "Referer": "https://my.hounslow.gov.uk/fillform/?iframe_id=fillform-frame-1&db_id=",
         }
-        s = requests.session()
+        s = AchieveFormsSession()
         r = s.get(SESSION_URL)
         r.raise_for_status()
         session_data = r.json()

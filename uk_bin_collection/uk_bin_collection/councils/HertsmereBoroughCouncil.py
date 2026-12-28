@@ -1,18 +1,135 @@
+import io
 import re
-import time
+from datetime import date, datetime, timedelta
 
+import pdfplumber
 import requests
 from bs4 import BeautifulSoup
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import Select
 from selenium.webdriver.support.wait import WebDriverWait
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+# Each calendar PDF labels its weeks W1 or W2 and gives this key
+WEEK_BINS = {"W1": {"Refuse", "Food"}, "W2": {"Recycling", "Green", "Food"}}
+MONTHS = {date(2000, m, 1).strftime("%B"): m for m in range(1, 13)}
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+# A row of the Christmas table, e.g. "Tuesday 22 December Monday 21 or Tuesday 22 December*"
+CHRISTMAS_ROW = re.compile(
+    rf"^(?:{'|'.join(WEEKDAYS)}) (\d{{1,2}}) (December|January) "
+    r"(No change|\w+day (\d{1,2}).*)$"
+)
 
-# import the wonderful Beautiful Soup and the URL grabber
+
+def read_weeks(words: list, page_width: float) -> dict:
+    """Map each week's Monday to "W1" or "W2" from a calendar page's words.
+
+    The page holds two columns of month grids, each row led by its week label.
+    """
+    weeks = {}
+    for left in (True, False):
+        column = [w for w in words if (w["x0"] < page_width / 2) == left]
+        rows = {}
+        for word in sorted(column, key=lambda w: (round(w["top"]), w["x0"])):
+            rows.setdefault(round(word["top"]), []).append(word["text"])
+        month = None
+        for row in rows.values():
+            if len(row) >= 2 and row[0] in MONTHS and row[1].isdigit():
+                month = (int(row[1]), MONTHS[row[0]])
+            elif month and len(row) >= 2 and row[0] in WEEK_BINS and row[1].isdigit():
+                first = date(*month, int(row[1]))
+                weeks[first - timedelta(days=first.weekday())] = row[0]
+    return weeks
+
+
+def read_christmas_changes(text: str, new_year: int) -> dict:
+    """Map usual dates to revised ones from the Christmas table.
+
+    Where the council gives two days, the first is used: that is when it asks
+    for the bin to be put out.
+    """
+    changes = {}
+    for line in text.splitlines():
+        row = CHRISTMAS_ROW.match(line.strip())
+        if not row:
+            continue
+        day, month, revised, revised_day = row.groups()
+        year = new_year - 1 if month == "December" else new_year
+        usual = date(year, MONTHS[month], int(day))
+        if revised == "No change":
+            changes[usual] = usual
+            continue
+        revised_month = re.search(r"December|January", revised).group()
+        year = new_year - 1 if revised_month == "December" else new_year
+        changes[usual] = date(year, MONTHS[revised_month], int(revised_day))
+    return changes
+
+
+def collection_date(usual: date) -> date:
+    """Move a collection a day later for each bank holiday up to it that week."""
+    monday = usual - timedelta(days=usual.weekday())
+    holidays_so_far = sum(
+        bool(is_holiday(monday + timedelta(days=offset), Region.ENG))
+        for offset in range(usual.weekday() + 1)
+    )
+    return usual + timedelta(days=holidays_so_far)
+
+
+def build_collections(rounds: dict, weeks: dict, changes: dict, today: date) -> list:
+    """Dated collections for rounds given as {bin type: usual weekday name}."""
+    bins = []
+    for monday, week in sorted(weeks.items()):
+        for bin_type, weekday in rounds.items():
+            if bin_type not in WEEK_BINS[week]:
+                continue
+            usual = monday + timedelta(days=WEEKDAYS.index(weekday))
+            if usual in changes:
+                # The council collects no garden waste over the Christmas weeks
+                if bin_type == "Green":
+                    continue
+                collected = changes[usual]
+            else:
+                collected = collection_date(usual)
+            if collected >= today:
+                bins.append((collected, bin_type))
+    return [
+        {"type": bin_type, "collectionDate": collected.strftime(date_format)}
+        for collected, bin_type in sorted(bins)
+    ]
+
+
+def calendar_letter(round_names: list) -> str:
+    """Which of the council's calendars (A, B or NARROW) the rounds follow."""
+    if any("narrow" in name.lower() for name in round_names):
+        return "NARROW"
+    letters = {name.split()[-1] for name in round_names if name.split()} & {"A", "B"}
+    if len(letters) != 1:
+        raise ValueError(f"Cannot tell which calendar applies to {round_names}")
+    return letters.pop()
+
+
+def read_calendar(url: str) -> tuple:
+    """(weeks, Christmas changes) from one calendar PDF."""
+    response = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+    response.raise_for_status()
+    weeks, texts = {}, []
+    with pdfplumber.open(io.BytesIO(response.content)) as pdf:
+        for page in pdf.pages:
+            weeks.update(read_weeks(page.extract_words(), page.width))
+            texts.append(page.extract_text() or "")
+    if not weeks:
+        raise ValueError(f"No collection weeks found in {url}")
+    text = "\n".join(texts)
+    if "Christmas" not in url:
+        return weeks, {}
+    changes = read_christmas_changes(text, min(weeks).year + (min(weeks).month == 12))
+    if not changes:
+        raise ValueError(f"No Christmas changes found in {url}")
+    return weeks, changes
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -29,7 +146,6 @@ class CouncilClass(AbstractGetBinDataClass):
             headless = kwargs.get("headless")
             check_paon(user_paon)
             check_postcode(user_postcode)
-            bindata = {"bins": []}
 
             URI = "https://hertsmere-services.onmats.com/w/webpage/round-search"
 
@@ -51,23 +167,23 @@ class CouncilClass(AbstractGetBinDataClass):
 
             # Wait for results to appear
             WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.CSS_SELECTOR, "ul.result_list li")
-                )
+                EC.presence_of_element_located((By.CSS_SELECTOR, "ul.result_list li"))
             )
-            
+
             # Use JavaScript to click the correct address
             # Add space after house number to match exactly (e.g., "1 " not "10", "11", etc.)
-            driver.execute_script(f"""
-                const results = document.querySelectorAll('ul.result_list li');
-                for (let li of results) {{
-                    const ariaLabel = li.getAttribute('aria-label');
-                    if (ariaLabel && ariaLabel.startsWith('{user_paon} ')) {{
+            driver.execute_script(
+                """
+                for (const li of document.querySelectorAll('ul.result_list li')) {
+                    const label = li.getAttribute('aria-label');
+                    if (label && label.startsWith(arguments[0] + ' ')) {
                         li.click();
                         return;
-                    }}
-                }}
-            """)
+                    }
+                }
+                """,
+                user_paon,
+            )
 
             WebDriverWait(driver, timeout=10).until(
                 EC.element_to_be_clickable(
@@ -85,81 +201,36 @@ class CouncilClass(AbstractGetBinDataClass):
             )
 
             soup = BeautifulSoup(driver.page_source, "html.parser")
-
-            table = soup.find("table", class_="table listing table-striped")
-
-            # Check if the table was found
-            if not table:
-                raise Exception("Collection schedule table not found.")
-
-            # Extract table rows and cells
-            table_data = []
-            for row in table.find("tbody").find_all("tr"):
-                # Extract cell data from each <td> tag
-                row_data = [
-                    cell.get_text(strip=True) for cell in row.find_all("td")
-                ]
-                table_data.append(row_data)
-
-            # The table structure is: [Bin Type, Collection Day, Round Code]
-            # All bins are collected on the same day (e.g., "Thursday")
-            if not table_data or len(table_data[0]) < 2:
-                raise Exception("Unable to parse collection schedule from table.")
-            
-            collection_day = table_data[0][1]  # e.g., "Thursday"
-
-            # Extract all bin types
-            bin_types = []
-            for row in table_data:
-                if len(row) >= 1 and row[0].strip():
-                    bin_types.append(row[0].strip())
-
-            # Calculate next collection dates based on the collection day
-            from datetime import datetime, timedelta
-            
-            days_of_week = [
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday",
-                "Sunday",
-            ]
-
-            today = datetime.now()
-            today_idx = today.weekday()  # Monday is 0 and Sunday is 6
-            target_idx = days_of_week.index(collection_day)
-
-            days_until_target = (target_idx - today_idx) % 7
-            if days_until_target == 0:
-                next_day = today
-            else:
-                next_day = today + timedelta(days=days_until_target)
-
-            # Generate collection dates for the next 12 weeks (all bins collected weekly)
-            all_dates = get_dates_every_x_days(next_day, 7, 12)  # 12 collections, every 7 days
-
-            # Assign all bin types to each collection date
-            for date in all_dates:
-                for bin_type in bin_types:
-                    dict_data = {
-                        "type": bin_type,
-                        "collectionDate": date,
-                    }
-                    bindata["bins"].append(dict_data)
-
-            bindata["bins"].sort(
-                key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
-            )
-
-        except Exception as e:
-            # Here you can log the exception if needed
-            print(f"An error occurred: {e}")
-            # Optionally, re-raise the exception if you want it to propagate
-            raise
         finally:
             # This block ensures that the driver is closed regardless of an exception
             if driver:
                 driver.quit()
-        return bindata
+
+        # The table structure is: [Bin Type, Collection Day, Round Name]
+        table = soup.find("table", class_="table listing table-striped")
+        if not table:
+            raise ValueError("Collection schedule table not found.")
+        rows = [
+            [cell.get_text(strip=True) for cell in row.find_all("td")]
+            for row in table.find("tbody").find_all("tr")
+        ]
+        rounds = {row[0]: row[1] for row in rows if len(row) >= 3}
+        letter = calendar_letter([row[2] for row in rows if len(row) >= 3])
+
+        links = [
+            link["href"]
+            for link in soup.find_all("a", href=True)
+            if re.search(rf"Calendar {letter}\b", link.get_text(" ", strip=True))
+        ]
+        if not links:
+            raise ValueError(f"No calendar {letter} found on the council's page")
+        weeks, changes = {}, {}
+        for url in links:
+            calendar_weeks, calendar_changes = read_calendar(url)
+            weeks.update(calendar_weeks)
+            changes.update(calendar_changes)
+
+        bins = build_collections(rounds, weeks, changes, datetime.now().date())
+        if not bins:
+            raise ValueError("The council's calendars hold no upcoming collections")
+        return {"bins": bins}
