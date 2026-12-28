@@ -101,7 +101,7 @@ def test_stale_dates_are_not_published():
 
 
 def test_lookup_uses_same_anonymous_session_and_uprn():
-    with patch(f"{MODULE}.requests.Session") as session_class:
+    with patch(f"{MODULE}.AchieveFormsSession") as session_class:
         session = session_class.return_value.__enter__.return_value
         session.get.return_value.json.return_value = {
             "auth-session": "anonymous-session"
@@ -127,14 +127,14 @@ def test_lookup_uses_same_anonymous_session_and_uprn():
 
 @pytest.mark.parametrize("uprn", [None, "", "not-a-uprn", "1" * 13])
 def test_uprn_is_required_before_network_access(uprn):
-    with patch(f"{MODULE}.requests.Session") as session_class:
+    with patch(f"{MODULE}.AchieveFormsSession") as session_class:
         with pytest.raises(ValueError, match="UPRN"):
             council.CouncilClass().parse_data("", uprn=uprn)
         session_class.assert_not_called()
 
 
 def test_session_and_http_failures_are_reported():
-    with patch(f"{MODULE}.requests.Session") as session_class:
+    with patch(f"{MODULE}.AchieveFormsSession") as session_class:
         session = session_class.return_value.__enter__.return_value
         session.get.return_value.json.return_value = {}
         with pytest.raises(ValueError, match="lookup session"):

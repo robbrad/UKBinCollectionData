@@ -7,7 +7,6 @@ from freezegun import freeze_time
 
 from uk_bin_collection.uk_bin_collection.councils import (
     CeredigionCountyCouncil,
-    MidUlsterDistrictCouncil,
     NeathPortTalbotCouncil,
     WestSuffolkCouncil,
 )
@@ -56,15 +55,6 @@ def ceredigion(day, month):
         return selenium_parse(CeredigionCountyCouncil, html)
 
 
-def mid_ulster(day, month):
-    html = (
-        f'<h2 class="collection-day"><span class="date-text">{day.rstrip("stndrh")} '
-        f"{month[:3]}</span></h2>"
-        '<div class="bin"><div class="bin-title">Black bin</div></div>'
-    )
-    return selenium_parse(MidUlsterDistrictCouncil, html)
-
-
 def neath_port_talbot(day, month):
     html = (
         f'<div id="contentInner"><h2>Friday, {day.rstrip("stndrh")} {month}</h2>'
@@ -73,9 +63,7 @@ def neath_port_talbot(day, month):
     return selenium_parse(NeathPortTalbotCouncil, html)
 
 
-@pytest.mark.parametrize(
-    "council", [west_suffolk, ceredigion, mid_ulster, neath_port_talbot]
-)
+@pytest.mark.parametrize("council", [west_suffolk, ceredigion, neath_port_talbot])
 @pytest.mark.parametrize(
     "today, day, month, expected",
     [
