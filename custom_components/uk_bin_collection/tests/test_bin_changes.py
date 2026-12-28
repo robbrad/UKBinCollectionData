@@ -416,3 +416,39 @@ async def test_deleting_the_entry_leaves_nothing_behind(real_hass, council, tmp_
     assert not store.exists()
     assert repairs(real_hass) == {}
     assert entities(real_hass) == {}
+
+
+async def test_known_missing_details_stay_known_without_the_council_list(
+    real_hass, council, council_list
+):
+    council.goes_down()
+    council_list.return_value = COUNCILS
+    await add_entry(real_hass)
+    assert "details_missing" in repairs(real_hass)
+    council_list.return_value = {}
+    await reload_entry(real_hass)
+    assert repairs(real_hass)["details_missing"]["details"] == "number"
+
+
+async def test_a_saved_date_that_has_passed_is_not_shown_again(
+    real_hass, council, clock
+):
+    council.lists(**{REGULAR: 1})
+    await add_entry(real_hass, options={"keep_known_dates": True})
+    council.lists()
+    clock.tick(timedelta(days=2))
+    await refresh(real_hass)
+    assert state_of(real_hass, GREEN_SENSOR) == "No collections scheduled"
+    assert action(real_hass)["showing_saved_dates"] is False
+
+
+async def test_a_january_date_with_the_old_year_is_kept_into_january(
+    real_hass, council, clock
+):
+    council.bins = [{"type": REGULAR, "collectionDate": "04/01/2026"}]
+    await add_entry(real_hass, options={"keep_known_dates": True})
+    assert state_of(real_hass, GREEN_SENSOR) == "In 7 days"
+    council.goes_down()
+    clock.tick(timedelta(days=4))
+    await refresh(real_hass)
+    assert state_of(real_hass, GREEN_SENSOR) == "In 3 days"

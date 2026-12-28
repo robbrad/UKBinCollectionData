@@ -34,8 +34,12 @@ class BinOptionsFlow(ConfirmMergeStep, OptionsFlow):
     def __init__(self, entry: ConfigEntry) -> None:
         # `OptionsFlow.config_entry` only exists on newer Home Assistant versions.
         self.merge_entry = entry
-        self.settings = BinSettings.from_options(entry.options)
         self._bin = ""
+
+    @property
+    def settings(self) -> BinSettings:
+        """As they are now: a repair can change them while this screen is open."""
+        return BinSettings.from_options(self.merge_entry.options)
 
     async def async_step_init(self, user_input=None):
         names = self._names()
@@ -73,14 +77,26 @@ class BinOptionsFlow(ConfirmMergeStep, OptionsFlow):
         return self.async_show_form(step_id="merge", data_schema=schema, errors=errors)
 
     async def async_step_undo(self, user_input=None):
+        errors, placeholders = {}, {"names": ""}
         if user_input is not None:
-            return self._save(self.settings.without_merges(user_input["names"]))
+            names = user_input["names"]
+            chosen = self.settings.without_merges(names)
+            still_merged = [name for name in names if chosen.bin_for(name) != name]
+            if not still_merged:
+                return self._save(chosen)
+            errors["base"] = "matched_by_note"
+            placeholders["names"] = ", ".join(still_merged)
         merges = [
             SelectOptionDict(value=name, label=f"{name} → {into}")
             for name, into in self.settings.merged.items()
         ]
         schema = vol.Schema({vol.Required("names"): _choice(merges, multiple=True)})
-        return self.async_show_form(step_id="undo", data_schema=schema)
+        return self.async_show_form(
+            step_id="undo",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders=placeholders,
+        )
 
     async def async_step_reliability(self, user_input=None):
         errors, placeholders = {}, {"names": ""}

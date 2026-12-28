@@ -45,7 +45,9 @@ async def test_a_failed_fetch_gives_no_councils(published, error):
     [
         ({"uprn": "1", "number": "2"}, []),
         ({"uprn": "1"}, ["number"]),
-        ({"uprn": "", "number": None}, ["uprn", "number"]),
+        ({"uprn": "1", "number": None}, ["number"]),
+        # Left blank on purpose, as Dover allows.
+        ({"uprn": "1", "number": ""}, []),
     ],
 )
 def test_missing_details(entry_data, missing):

@@ -36,6 +36,8 @@ class BinHistory:
     # The integration version that last worked for this household.
     last_working_version: str | None = None
     failing_since: datetime | None = None
+    # Entry fields that the council needs and the entry does not have.
+    missing_details: list[str] = field(default_factory=list)
 
     def remember(self, names) -> None:
         """Treat these names as already known, so nothing is asked about them."""
@@ -62,6 +64,7 @@ class BinHistory:
         self.last_success = now
         self.last_working_version = version
         self.failing_since = None
+        self.missing_details = []
 
     def _could_be(self, name: str, listed: set[str], today: date) -> list[str]:
         """Known bins that `name` may be, the likeliest first."""
@@ -85,7 +88,11 @@ class BinHistory:
         self.failing_since = self.failing_since or now
 
     def failing_too_long(self, now: datetime) -> bool:
-        return bool(self.failing_since and now - self.failing_since >= FAILING_TOO_LONG)
+        if not self.failing_since:
+            return False
+        # Subtracting local times would be an hour out when the clocks change.
+        seconds = now.timestamp() - self.failing_since.timestamp()
+        return seconds >= FAILING_TOO_LONG.total_seconds()
 
     def to_dict(self) -> dict:
         def text(moment):
@@ -101,6 +108,7 @@ class BinHistory:
             "last_success": text(self.last_success),
             "last_working_version": self.last_working_version,
             "failing_since": text(self.failing_since),
+            "missing_details": self.missing_details,
         }
 
     @classmethod
@@ -121,4 +129,5 @@ class BinHistory:
             last_success=moment(stored["last_success"]),
             last_working_version=stored["last_working_version"],
             failing_since=moment(stored["failing_since"]),
+            missing_details=stored["missing_details"],
         )

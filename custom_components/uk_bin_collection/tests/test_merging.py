@@ -299,3 +299,50 @@ async def test_setting_one_bins_icon_leaves_the_others(real_hass, council):
 async def test_a_bin_that_is_not_offered_is_refused(real_hass, home):
     with pytest.raises(InvalidData):
         await configure(real_hass, "appearance", {"bin": "Purple bin"})
+
+
+# --- More than one thing at once
+
+
+async def test_a_repair_made_while_configure_is_open_is_kept(real_hass, home):
+    flows = real_hass.config_entries.options
+    menu = await flows.async_init(ENTRY_ID)
+    await fix(
+        real_hass,
+        HOLIDAY,
+        "same_bin",
+        {"bin": REGULAR, "keep_new": False},
+        {"remove_old": False},
+    )
+    choices = {"match_notes": [], "keep_paused": [BLUE], "keep_dates": False}
+    await answer(real_hass, flows, menu, "reliability", choices)
+    assert home.options["merged_bins"] == {HOLIDAY: REGULAR}
+    assert home.options["keep_paused_bins"] == [BLUE]
+
+
+async def test_undo_explains_a_name_that_matching_notes_would_keep_merged(
+    real_hass, council
+):
+    council.lists(**{REGULAR: 3, BLUE: 10})
+    options = {"merged_bins": {HOLIDAY: REGULAR}, "match_notes": [REGULAR]}
+    entry = await add_entry(real_hass, options=options)
+    result = await configure(real_hass, "undo", {"names": [HOLIDAY]})
+    assert result["errors"] == {"base": "matched_by_note"}
+    assert result["description_placeholders"] == {"names": HOLIDAY}
+    assert dict(entry.options) == options
+
+
+async def test_keeping_a_third_name_brings_the_earlier_ones_along(real_hass, council):
+    easter = f"{REGULAR} (Easter)"
+    council.lists(**{HOLIDAY: 3, BLUE: 10})
+    entry = await add_entry(real_hass, options={"merged_bins": {REGULAR: HOLIDAY}})
+    council.lists(**{easter: 5, BLUE: 10})
+    await refresh(real_hass)
+    await fix(
+        real_hass,
+        easter,
+        "same_bin",
+        {"bin": REGULAR, "keep_new": True},
+        {"remove_old": False},
+    )
+    assert entry.options["merged_bins"] == {REGULAR: easter, HOLIDAY: easter}

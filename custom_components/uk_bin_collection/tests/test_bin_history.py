@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -130,3 +131,12 @@ def test_it_survives_being_stored(history):
 
 def test_an_empty_history_survives_being_stored():
     assert BinHistory.from_dict(BinHistory().to_dict()) == BinHistory()
+
+
+def test_an_outage_is_timed_correctly_when_the_clocks_change():
+    london = ZoneInfo("Europe/London")
+    history = BinHistory()
+    history.record_failure(datetime(2026, 3, 28, 12, tzinfo=london))
+    # Noon to noon is only 23 hours when the clocks go forward.
+    assert not history.failing_too_long(datetime(2026, 3, 29, 12, tzinfo=london))
+    assert history.failing_too_long(datetime(2026, 3, 29, 13, tzinfo=london))

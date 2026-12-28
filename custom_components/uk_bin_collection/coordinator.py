@@ -93,7 +93,8 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
             _LOGGER.warning(
                 f"{LOG_PREFIX} No bin data found. Using last known good data."
             )
-            if saved := await self._async_saved_dates():
+            saved = await self._async_saved_dates()
+            if saved or (self.household and self.household.settings.keep_dates):
                 return saved
             if not self._last_good_data:
                 _LOGGER.warning(f"{LOG_PREFIX} No previous data to fall back to.")
@@ -103,7 +104,9 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
         self.following_collection_dates = following
         self.showing_saved_dates = False
         if self.household:
-            await self.household.async_fetched(set(next_dates), collections)
+            await self.household.async_fetched(
+                set(next_dates), _with_full_dates(collections)
+            )
         _LOGGER.info(f"{LOG_PREFIX} Bin collection data updated successfully.")
         return next_dates
 
@@ -137,9 +140,8 @@ class HouseholdBinCoordinator(DataUpdateCoordinator):
         if not self.household.settings.keep_dates:
             return {}
         next_dates, following = self._next_and_following(self.council_collections)
-        if next_dates:
-            self.following_collection_dates = following
-            self.showing_saved_dates = True
+        self.following_collection_dates = following
+        self.showing_saved_dates = bool(next_dates)
         return next_dates
 
     def _next_and_following(self, collections: list[dict]) -> tuple[dict, dict]:
@@ -201,6 +203,18 @@ def upcoming_dates(data: dict) -> dict[str, list[date]]:
         if day and day >= today:
             dates_by_type.setdefault(bin_type, set()).add(day)
     return {bin_type: sorted(days) for bin_type, days in dates_by_type.items()}
+
+
+def _with_full_dates(collections: list[dict]) -> list[dict]:
+    """The upcoming collections, with any date's year corrected.
+
+    The correction depends on the day of the fetch, so it must be made before saving.
+    """
+    return [
+        {"type": bin_type, "collectionDate": day.strftime("%d/%m/%Y")}
+        for bin_type, days in upcoming_dates({"bins": collections}).items()
+        for day in days
+    ]
 
 
 def add_entities_as_they_appear(

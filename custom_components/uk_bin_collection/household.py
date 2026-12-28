@@ -60,7 +60,6 @@ class Household:
         self.version = version
         self.settings = BinSettings.from_options(entry.options)
         self.history = BinHistory()
-        self._missing_details: list[str] = []
         self._store = _store(hass, entry.entry_id)
 
     async def async_load(self) -> None:
@@ -77,7 +76,6 @@ class Household:
             # The first fetch says which bins there are; there is no change to ask about.
             self.history.remember(names)
         self.history.record_success(names, collections, dt_util.now(), self.version)
-        self._missing_details = []
         await self._async_save()
 
     async def async_failed(self) -> None:
@@ -86,8 +84,9 @@ class Household:
         if self.history.last_working_version != self.version:
             # It has not worked since the last update, so its needs may have changed.
             councils = await async_fetch_councils()
-            council = councils.get(self.entry.data.get("council"), {})
-            self._missing_details = missing_details(council, self.entry.data)
+            # Without the list, what was missing before still is.
+            if council := councils.get(self.entry.data.get("council")):
+                self.history.missing_details = missing_details(council, self.entry.data)
         await self._async_save()
 
     async def async_answer(self, name: str) -> None:
@@ -106,14 +105,14 @@ class Household:
         place = self.entry.title
         failing_since = history.failing_since and history.failing_since.isoformat()
 
-        if self._missing_details:
+        if history.missing_details:
             found.append(
                 Notice(
                     DETAILS_MISSING,
                     self._issue_id(DETAILS_MISSING),
                     failing_since,
-                    {"place": place, "details": ", ".join(self._missing_details)},
-                    attributes={"missing_details": self._missing_details},
+                    {"place": place, "details": ", ".join(history.missing_details)},
+                    attributes={"missing_details": history.missing_details},
                 )
             )
         elif history.failing_too_long(dt_util.now()):

@@ -143,6 +143,7 @@
         },
         "error": {
             "same_bin": "Those are already the same bin. Choose two different ones, or undo their merge first.",
+            "matched_by_note": "{names} would still be merged, because notes in brackets are matched for that bin. Turn that off first, under what happens when dates are missing.",
             "would_merge": "This would also merge {names}. If that is right, merge it yourself first so you can check the dates."
         },
         "abort": {

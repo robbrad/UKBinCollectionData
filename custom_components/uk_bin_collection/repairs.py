@@ -59,10 +59,11 @@ class NewBinNameFlow(ConfirmMergeStep, RepairsFlow):
                 description_placeholders={"name": self._name},
             )
 
-        merged, kept = self._name, user_input["bin"]
+        settings = BinSettings.from_options(self.merge_entry.options)
+        # The bin they chose may itself have been merged into another.
+        merged, kept = self._name, settings.bin_for(user_input["bin"])
         if user_input["keep_new"]:
             merged, kept = kept, merged
         self.merge_name = merged
-        settings = BinSettings.from_options(self.merge_entry.options)
         self.merge_settings = settings.with_merge(merged, kept)
         return await self.async_step_confirm_merge()

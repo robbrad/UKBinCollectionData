@@ -50,11 +50,15 @@ async def async_fetch_councils() -> dict[str, Any]:
 
 
 def missing_details(council_info: dict[str, Any], entry_data: dict) -> list[str]:
-    """The entry fields that the council needs and the entry does not have."""
+    """The entry fields that the council needs and the entry does not have.
+
+    One left blank is not missing: the user has seen it, and some councils can do
+    without one of the details they ask for.
+    """
     return [
         field
         for field, council_key in COUNCIL_DETAILS.items()
-        if council_key in council_info and not entry_data.get(field)
+        if council_key in council_info and entry_data.get(field) is None
     ]
 
 
