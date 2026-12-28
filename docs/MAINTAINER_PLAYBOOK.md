@@ -299,9 +299,11 @@ including the squash-merge title.**
      rewriting their authorship, so describe theirs in the PR body.
   2. Put a "Breaking changes" section in the PR description (reconfigure / sensors renamed /
      now errors instead of guessing / no action needed).
-  3. After the release job succeeds, append the same section to the release:
-     `gh release view X.Y.Z --json body --jq .body > notes.md`, append, then
-     `gh release edit X.Y.Z --notes-file notes.md`. Check it afterwards.
+  3. Write the notes for users in `docs/release-notes/X.Y.Z.md`, in the same PR. `release.yml`
+     puts them above the generated list, and HACS shows them. `X.Y.Z` must be the version the
+     merge will release (`feat` or breaking: next minor; `fix`: next patch), so rename the file if
+     another release lands first. Check the release afterwards. If the notes are missing, add them
+     with `gh release edit X.Y.Z --notes-file notes.md`.
 - **After every merge**, confirm `Release - Bump Version` succeeded and a new tag exists.
   If it failed, find out why before closing out.
 - Attribution trailers on every commit, and the "Generated with Claude Code" footer on PR
