@@ -396,11 +396,18 @@ class CouncilClass(AbstractGetBinDataClass):
         user_uprn = kwargs.get("uprn")
         check_postcode(user_postcode)
 
+        live = None
         if user_uprn:
-            return _get_live_bins(user_postcode, user_uprn, user_paon)
+            live = _get_live_bins(user_postcode, user_uprn, user_paon)
+            # Homes sharing communal bins may only have their Christmas tree on
+            # the live calendar; their rounds come from the street directory
+            if any("xmas" not in b["type"].lower() for b in live["bins"]):
+                return live
 
         street_name = _resolve_street(user_postcode, user_paon)
         if not street_name:
+            if live:
+                return live
             raise ValueError(
                 f"Could not resolve street name for {user_paon}, {user_postcode}"
             )
@@ -410,7 +417,7 @@ class CouncilClass(AbstractGetBinDataClass):
                 _get_three_bins(street_name)
             )
         except MissingCalendarCode:
-            return _get_live_bins(user_postcode, user_uprn, user_paon)
+            return live or _get_live_bins(user_postcode, user_uprn, user_paon)
         food_offset_day = _get_food_bin(street_name)
         garden_start, garden_offset_day, winter_breaks = _get_garden_bin(street_name)
 

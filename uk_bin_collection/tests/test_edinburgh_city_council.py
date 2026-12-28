@@ -80,3 +80,15 @@ def test_street_without_calendar_code_falls_back_to_live_calendar(session):
 def test_unclear_address_is_an_error(uprn, paon):
     with pytest.raises(ValueError):
         edin._select_premises(ADDRESSES, uprn, paon)
+
+
+def test_a_christmas_tree_alone_does_not_hide_the_street_rounds():
+    """Communal-bin homes only have their tree on the live calendar."""
+    tree_only = {"bins": [{"type": "Xmas Tree", "collectionDate": "06/01/2999"}]}
+    with patch.object(edin, "check_postcode"), patch.object(
+        edin, "_get_live_bins", return_value=tree_only
+    ), patch.object(edin, "_resolve_street", return_value="Example Road"), patch.object(
+        edin, "_get_three_bins", side_effect=RuntimeError("directory used")
+    ):
+        with pytest.raises(RuntimeError, match="directory used"):
+            edin.CouncilClass().parse_data("", postcode="EH1 1AA", uprn="1", paon="1")
