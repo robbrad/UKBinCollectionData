@@ -3,65 +3,261 @@
     "config": {
         "step": {
             "user": {
-                "title": "Roghnaigh an chomhairle",
+                "title": "Cuir do bhoscaí bruscair leis",
+                "description": "Feicfidh tú na boscaí bruscair a aimsíodh sula sábhálfar aon rud.",
                 "data": {
-                    "name": "Ainm Suíomh",
+                    "name": "Ainm don seoladh seo",
                     "council": "Comhairle",
-                    "auto_refresh_enabled": "Athnuaigh an braiteoir go huathoibríoch",
-                    "icon_color_mapping": "JSON chun Cineál Bin a mhapáil do Dath agus Deilbhín féach: https://github.com/robbrad/UKBinCollectionData"
+                    "auto_refresh_enabled": "Faigh dátaí nua go huathoibríoch",
+                    "icon_color_mapping": "Deilbhíní agus dathanna (roghnach)"
                 },
-                "description": "Féach [anseo](https://github.com/robbrad/UKBinCollectionData#requesting-your-council) mura bhfuil do chomhairle liostaithe"
+                "data_description": {
+                    "name": "Úsáidtear é in ainmneacha do bhraiteoirí, mar shampla Baile.",
+                    "auto_refresh_enabled": "Má tá sé múchta, ní fhaightear dátaí ach ag am tosaithe agus leis an ngníomh athnuachana láimhe.",
+                    "icon_color_mapping": "Fág é seo folamh. Is fusa iad a shocrú ina dhiaidh sin le Cumraigh. Tá an bosca seo ann do JSON atá agat cheana."
+                }
             },
             "council": {
-                "title": "Sonraí na comhairle a sholáthar",
+                "title": "Do sheoladh",
+                "description": "{help}\n\n{selenium_message}",
                 "data": {
-                    "url": "URL chun sonraí bailithe bin a fháil",
-                    "timeout": "An t-am i soicindí don braiteoir fanacht le haghaidh sonraí",
-                    "update_interval": "Ùine ann an uairean eadar ùrachaidhean",
-                    "uprn": "UPRN (Uimhir Tagartha Aonair Maoine)",
-                    "postcode": "Cód poist an seoladh",
-                    "number": "Uimhir tí an seoladh",
-                    "usrn": "USRN (Uimhir Tagartha Sráide Uathúil)",
-                    "web_driver": "Chun rith ar Fhreastalaí Iargúlta Selenium cuir isteach URL an Fhreastalaí Selenium",
-                    "headless": "Rith Selenium i mód gan cheann (molta)",
-                    "local_browser": "Ná rith ar fhreastalaí iargúlta Selenium, úsáid suiteáil áitiúil de Chrome ina ionad",
-                    "submit": "Cuir isteach"
+                    "url": "Seoladh gréasáin",
+                    "uprn": "UPRN",
+                    "postcode": "Cód poist",
+                    "number": "Uimhir nó ainm an tí",
+                    "usrn": "USRN",
+                    "web_driver": "Seoladh Selenium",
+                    "headless": "Rith an brabhsálaí gan fhuinneog",
+                    "local_browser": "Úsáid brabhsálaí ar an ríomhaire seo",
+                    "timeout": "An fanacht is faide (soicindí)",
+                    "update_interval": "Uaireanta idir nuashonruithe"
                 },
-                "description": "Féach ar iontráil [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) do chomhairle le haghaidh sonraí ar cad atá le cur isteach.\n{selenium_message}"
+                "data_description": {
+                    "url": "An leathanach le do bhailiúcháin bruscair. Deir an nóta thuas cad ba cheart a chur isteach.",
+                    "uprn": "An uimhir a aithníonn do mhaoin.",
+                    "number": "Mar a scríobhann an chomhairle é i do sheoladh.",
+                    "usrn": "An uimhir a aithníonn do shráid.",
+                    "web_driver": "Teastaíonn brabhsálaí ó shuíomh na comhairle seo. Cuir isteach seoladh iomlán do fhreastalaí Selenium, lena phort (4444 de ghnáth).",
+                    "headless": "Fág é seo ar siúl mura mian leat féachaint air ag obair.",
+                    "local_browser": "Úsáideann sé Chrome nó Chromium atá suiteáilte in éineacht le Home Assistant in ionad freastalaí Selenium.",
+                    "timeout": "Méadaigh é seo má tá suíomh na comhairle mall nó má theastaíonn brabhsálaí uaidh.",
+                    "update_interval": "Is annamh a athraíonn dátaí, mar sin is leor 12 d'fhormhór na ndaoine."
+                }
             },
             "reconfigure_confirm": {
-                "title": "Nuashonraigh sonraí na comhairle",
+                "title": "Athraigh do chomhairle nó do sheoladh",
+                "description": "{help}",
                 "data": {
-                    "url": "URL chun sonraí bailithe bin a fháil",
-                    "timeout": "An t-am i soicindí don braiteoir fanacht le haghaidh sonraí",
-                    "update_interval": "Ùine ann an uairean eadar ùrachaidhean",
-                    "uprn": "UPRN (Uimhir Tagartha Aonair Maoine)",
-                    "postcode": "Cód poist an seoladh",
-                    "number": "Uimhir tí an seoladh",
-                    "usrn": "USRN (Uimhir Tagartha Sráide Uathúil)",
-                    "web_driver": "Chun rith ar Fhreastalaí Iargúlta Selenium cuir isteach URL an Fhreastalaí Selenium",
-                    "headless": "Rith Selenium i mód gan cheann (molta)",
-                    "local_browser": "Ná rith ar fhreastalaí iargúlta Selenium, úsáid suiteáil áitiúil de Chrome ina ionad",
-                    "auto_refresh_enabled": "Athnuaigh an braiteoir go huathoibríoch",
-                    "icon_color_mapping": "JSON chun Cineál Bin a mhapáil do Dath agus Deilbhín féach: https://github.com/robbrad/UKBinCollectionData",
-                    "submit": "Cuir isteach"
+                    "name": "Ainm don seoladh seo",
+                    "council": "Comhairle",
+                    "auto_refresh_enabled": "Faigh dátaí nua go huathoibríoch",
+                    "url": "Seoladh gréasáin",
+                    "uprn": "UPRN",
+                    "postcode": "Cód poist",
+                    "number": "Uimhir nó ainm an tí",
+                    "usrn": "USRN",
+                    "web_driver": "Seoladh Selenium",
+                    "headless": "Rith an brabhsálaí gan fhuinneog",
+                    "local_browser": "Úsáid brabhsálaí ar an ríomhaire seo",
+                    "timeout": "An fanacht is faide (soicindí)",
+                    "update_interval": "Uaireanta idir nuashonruithe",
+                    "icon_color_mapping": "Deilbhíní agus dathanna (JSON)"
                 },
-                "description": "Féach ar iontráil [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) do chomhairle le haghaidh sonraí ar cad atá le cur isteach."
+                "data_description": {
+                    "name": "Úsáidtear é in ainmneacha do bhraiteoirí, mar shampla Baile.",
+                    "council": "Má roghnaíonn tú ceann eile, iarrfar a sonraí ort ansin.",
+                    "auto_refresh_enabled": "Má tá sé múchta, ní fhaightear dátaí ach ag am tosaithe agus leis an ngníomh athnuachana láimhe.",
+                    "url": "An leathanach le do bhailiúcháin bruscair. Deir an nóta thuas cad ba cheart a chur isteach.",
+                    "uprn": "An uimhir a aithníonn do mhaoin.",
+                    "number": "Mar a scríobhann an chomhairle é i do sheoladh.",
+                    "usrn": "An uimhir a aithníonn do shráid.",
+                    "web_driver": "Teastaíonn brabhsálaí ó shuíomh na comhairle seo. Cuir isteach seoladh iomlán do fhreastalaí Selenium, lena phort (4444 de ghnáth).",
+                    "headless": "Fág é seo ar siúl mura mian leat féachaint air ag obair.",
+                    "local_browser": "Úsáideann sé Chrome nó Chromium atá suiteáilte in éineacht le Home Assistant in ionad freastalaí Selenium.",
+                    "timeout": "Méadaigh é seo má tá suíomh na comhairle mall nó má theastaíonn brabhsálaí uaidh.",
+                    "update_interval": "Is annamh a athraíonn dátaí, mar sin is leor 12 d'fhormhór na ndaoine.",
+                    "icon_color_mapping": "Is fusa iad seo a athrú le Cumraigh."
+                }
+            },
+            "found": {
+                "title": "An iad seo do bhoscaí bruscair?",
+                "description": "Thug an chomhairle na chéad bhailiúcháin eile seo:\n\n{bins}",
+                "menu_options": {
+                    "save": "Is iad, sábháil",
+                    "edit_details": "Ní hiad, athraigh na sonraí"
+                }
+            },
+            "not_found": {
+                "title": "Níor aimsíodh aon bhosca bruscair",
+                "description": "Níor thug na sonraí seo aon bhailiúchán:\n\n> {problem}\n\nSeans go bhfuil siad mícheart, nó go bhfuil suíomh na comhairle as feidhm. Má shábhálann tú mar sin féin, leanfaidh sé ag iarraidh.",
+                "menu_options": {
+                    "edit_details": "Athraigh na sonraí",
+                    "save": "Sábháil mar sin féin"
+                }
             }
         },
         "error": {
-            "name": "Cuir isteach ainm suíomh le do thoil",
+            "name": "Cuir isteach ainm suímh le do thoil",
             "council": "Roghnaigh comhairle le do thoil",
-            "selenium_unavailable": "❌ Níl freastalaí Selenium inrochtana. Cinntigh go bhfuil sé ag rith ag http://localhost:4444 nó http://selenium:4444. [Treoir Socraithe](https://example.com/selenium-setup)",
-            "chromium_not_found": "❌ Níl brabhsálaí Chromium suiteáilte. Suiteáil Chromium nó Google Chrome le do thoil. [Treoir Suiteála](https://example.com/chromium-install)"
+            "invalid_json": "Ní JSON bailí é seo. Seiceáil na lúibíní, na comharthaí athfhriotail agus na camóga, nó fág folamh é.",
+            "duplicate_entry": "Tá iontráil leis an ainm seo agat cheana. Roghnaigh ceann eile."
+        },
+        "progress": {
+            "check_details": "Ag iarraidh do bhailiúchán ar an gcomhairle. D'fhéadfadh sé seo nóiméad a thógáil, nó níos faide má theastaíonn brabhsálaí ón gcomhairle."
+        },
+        "abort": {
+            "councils_unavailable": "Níorbh fhéidir liosta na gcomhairlí a íoslódáil. Seiceáil do nasc idirlín agus bain triail eile as.",
+            "reconfigure_failed": "Níl an iontráil seo ann a thuilleadh.",
+            "reconfigure_successful": "Sábháilte. Beidh na dátaí nua le feiceáil go luath."
         }
     },
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "auto_refresh_enabled": "Athnuaigh an braiteoir go huathoibríoch"
+                "title": "Do bhoscaí bruscair",
+                "menu_options": {
+                    "merge": "Cumaisc dhá ainm ar an mbosca céanna",
+                    "undo": "Cealaigh cumasc",
+                    "appearance": "Socraigh deilbhín agus dath bosca",
+                    "reliability": "Roghnaigh cad a tharlaíonn nuair atá dátaí ar iarraidh"
                 }
+            },
+            "merge": {
+                "title": "Cumaisc dhá ainm ar an mbosca céanna",
+                "description": "Úsáid é seo nuair a thugann an chomhairle dhá ainm ar bhosca amháin, mar shampla ceann eile faoi Nollaig.",
+                "data": {
+                    "name": "An t-ainm seo",
+                    "into": "is ionann é agus an bosca"
+                },
+                "data_description": {
+                    "name": "Stopann a bhraiteoirí de bheith ag nuashonrú.",
+                    "into": "Leanann a bhraiteoirí ar aghaidh, le dátaí an dá cheann."
+                }
+            },
+            "confirm_merge": {
+                "title": "Seiceáil sula gcumascann tú",
+                "description": "**Beidh na hainmneacha seo ina mbosca amháin:**\n{names}\n\n**Coinníonn sé braiteoirí:** {kept}\n\n**Na chéad dátaí eile:**\n{dates}\n\n**Stopfaidh siad seo de bheith ag nuashonrú.** Seiceáil an bhfuil uathoibrithe nó deais a úsáideann iad:\n{old_entities}\n\nFanann an stair roimhe seo le gach seanbhraiteoir. Is féidir é seo a chealú níos déanaí in Cumraigh.",
+                "data": {
+                    "remove_old": "Scrios freisin na braiteoirí a stopann de bheith ag nuashonrú"
+                },
+                "data_description": {
+                    "remove_old": "Fág é seo múchta chun a stair a choinneáil. Is féidir iad a scriosadh níos déanaí."
+                }
+            },
+            "undo": {
+                "title": "Cealaigh cumasc",
+                "description": "Beidh gach ainm a roghnaíonn tú ina bhosca ar leith arís.",
+                "data": {
+                    "names": "Cumaisc le cealú"
+                },
+                "data_description": {
+                    "names": "Tosóidh a mbraiteoirí ag nuashonrú arís."
+                }
+            },
+            "appearance": {
+                "title": "Socraigh deilbhín agus dath bosca",
+                "data": {
+                    "bin": "Bosca bruscair"
+                }
+            },
+            "bin_appearance": {
+                "title": "{bin}",
+                "description": "Glan bosca chun filleadh ar an réamhshocrú.",
+                "data": {
+                    "icon": "Deilbhín",
+                    "color": "Dath"
+                },
+                "data_description": {
+                    "color": "Roghnaigh dath, nó clóscríobh d'fhocal nó do chód féin, mar shampla navy nó #2e7d32. Taispeánann braiteoir datha an bhosca é, i mBéarla má thagann sé ón liosta."
+                }
+            },
+            "reliability": {
+                "title": "Nuair atá dátaí ar iarraidh",
+                "data": {
+                    "match_notes": "Caith leis na boscaí seo mar an gcéanna nuair a chuireann an chomhairle nóta idir lúibíní leo",
+                    "keep_paused": "Coinnigh braiteoirí na mboscaí seo fad is nach bhfuil aon rud sceidealta",
+                    "keep_dates": "Lean de na dátaí deireanacha ar eolas a thaispeáint nuair nach féidir teacht ar an gcomhairle"
+                },
+                "data_description": {
+                    "match_notes": "Mar shampla, d'áireofaí \"Blue bin (Easter)\" mar \"Blue bin\".",
+                    "keep_paused": "Úsáideach do dhramhaíl ghairdín a stopann sa gheimhreadh. Gan é seo, ní bheidh na braiteoirí ar fáil tar éis atosaithe.",
+                    "keep_dates": "Insíonn an braiteoir Action Needed duit fós nuair is dátaí sábháilte iad."
+                }
+            }
+        },
+        "error": {
+            "same_bin": "Is ionann na boscaí sin cheana. Roghnaigh dhá cheann éagsúla, nó cealaigh a gcumasc ar dtús.",
+            "matched_by_note": "Bheadh {names} cumaiscthe fós, mar go ndéantar nótaí idir lúibíní a mheaitseáil don bhosca sin. Múch é sin ar dtús, faoi cad a tharlaíonn nuair atá dátaí ar iarraidh.",
+            "would_merge": "Chumascfadh sé seo {names} freisin. Má tá sé sin ceart, cumaisc é tú féin ar dtús ionas gur féidir na dátaí a sheiceáil."
+        },
+        "abort": {
+            "no_bins": "Níor aimsíodh aon bhosca bruscair fós. Bain triail eile as nuair a bheidh dátaí faighte ag an gcomhtháthú."
+        }
+    },
+    "issues": {
+        "new_bin_name": {
+            "title": "{place}: an ceann de do bhoscaí bruscair é \"{name}\"?",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "Ainm bosca nua",
+                        "description": "Tá **{name}** ar liosta na comhairle anois. D'fhéadfadh gur ainm nua é ar bhosca atá agat cheana.",
+                        "menu_options": {
+                            "same_bin": "Is ceann de mo bhoscaí é",
+                            "different_bin": "Is bosca eile é"
+                        }
+                    },
+                    "same_bin": {
+                        "title": "Cén bosca é?",
+                        "description": "Is ionann **{name}** agus an bosca seo:",
+                        "data": {
+                            "bin": "Bosca bruscair",
+                            "keep_new": "Coinnigh braiteoirí an ainm nua in ionad na seanchinn"
+                        },
+                        "data_description": {
+                            "keep_new": "Fág é seo múchta má úsáideann d'uathoibrithe nó do dheais na seanbhraiteoirí."
+                        }
+                    },
+                    "confirm_merge": {
+                        "title": "Seiceáil sula gcumascann tú",
+                        "description": "**Beidh na hainmneacha seo ina mbosca amháin:**\n{names}\n\n**Coinníonn sé braiteoirí:** {kept}\n\n**Na chéad dátaí eile:**\n{dates}\n\n**Stopfaidh siad seo de bheith ag nuashonrú.** Seiceáil an bhfuil uathoibrithe nó deais a úsáideann iad:\n{old_entities}\n\nFanann an stair roimhe seo le gach seanbhraiteoir. Is féidir é seo a chealú níos déanaí in Cumraigh.",
+                        "data": {
+                            "remove_old": "Scrios freisin na braiteoirí a stopann de bheith ag nuashonrú"
+                        },
+                        "data_description": {
+                            "remove_old": "Fág é seo múchta chun a stair a choinneáil. Is féidir iad a scriosadh níos déanaí."
+                        }
+                    }
+                },
+                "abort": {
+                    "not_running": "Níl an comhtháthú ag rith faoi láthair. Bain triail eile as nuair is féidir teacht ar an gcomhairle.",
+                    "already_answered": "Déileáladh leis seo cheana."
+                }
+            }
+        },
+        "details_missing": {
+            "title": "{place}: teastaíonn tuilleadh sonraí ón gcomhairle",
+            "description": "Níorbh fhéidir aon dátaí a fháil ón nuashonrú deireanach, agus teastaíonn an méid seo ón gcomhairle anois: {details}.\n\nTéigh go Socruithe > Gléasanna agus seirbhísí > UK Bin Collection Data, oscail an roghchlár do {place}, roghnaigh Athchumraigh agus líon isteach iad."
+        },
+        "council_unavailable": {
+            "title": "{place}: gan dátaí bruscair le breis is lá",
+            "description": "Níor thug suíomh na comhairle aon dátaí le breis is 24 uair an chloig. Seans go bhfuil sé as feidhm, nó gur athraigh sé.\n\nIs minic a réitíonn sé seo leis féin. Mura réitíonn, seiceáil an bhfuil nuashonrú ar UK Bin Collection Data ann, agus ansin féach ar thuairiscigh duine éigin cheana é ag {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Dubh",
+                "blue": "Gorm",
+                "brown": "Donn",
+                "green": "Glas",
+                "grey": "Liath",
+                "orange": "Oráiste",
+                "pink": "Bándearg",
+                "purple": "Corcra",
+                "red": "Dearg",
+                "white": "Bán",
+                "yellow": "Buí"
             }
         }
     }

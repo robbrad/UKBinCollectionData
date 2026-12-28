@@ -84,7 +84,7 @@ When you configure the component on the first screen, you can set a JSON string 
 
 Here is an example to set the colour and icon for the type `Empty Standard General Waste`. This type is the type returned from the council for the bin. You can do this for multiple bins.
 
-If you miss this on the first setup, you can reconfigure it.
+If you miss this on the first setup, choose **Configure** on the integration to set each bin's icon and colour without writing JSON, or **Reconfigure** to edit the JSON. The colour can be one from the list or any word or code you type, and is what the colour sensor shows.
 
 ```json
 {     

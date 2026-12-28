@@ -24,6 +24,7 @@
 
 # Or these folders...
 !docs
+!docs/release-notes
 !.github
 !*.png
 !.github/ISSUE_TEMPLATE

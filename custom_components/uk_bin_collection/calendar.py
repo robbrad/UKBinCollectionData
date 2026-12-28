@@ -1,7 +1,6 @@
 """Calendar platform support for UK Bin Collection Data."""
 
 import logging
-import uuid
 from datetime import datetime, time, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -15,6 +14,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .const import DOMAIN, LOG_PREFIX
+from .coordinator import add_entities_as_they_appear
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -134,25 +134,20 @@ async def async_setup_entry(
 
     # Entry setup has already fetched the collection dates for both platforms.
     # Create calendar entities only for bin types that have a valid date
-    entities = []
-    for bin_type, collection_date in coordinator.data.items():
-        if collection_date is None:
-            continue
-        unique_id = calc_unique_calendar_id(config_entry.entry_id, bin_type)
-        name = f"{coordinator.name} {bin_type} Calendar"
-        entities.append(
+    def calendars() -> List[UKBinCollectionCalendar]:
+        return [
             UKBinCollectionCalendar(
                 coordinator=coordinator,
                 bin_type=bin_type,
-                unique_id=unique_id,
-                name=name,
+                unique_id=calc_unique_calendar_id(config_entry.entry_id, bin_type),
+                name=f"{coordinator.name} {bin_type} Calendar",
             )
-        )
+            for bin_type, collection_date in coordinator.data.items()
+            if collection_date is not None
+        ]
 
-    # Register all calendar entities with Home Assistant
-    async_add_entities(entities)
-    _LOGGER.debug(
-        f"{LOG_PREFIX} Calendar entities added: {[entity.name for entity in entities]}"
+    add_entities_as_they_appear(
+        config_entry, coordinator, calendars, async_add_entities
     )
 
 

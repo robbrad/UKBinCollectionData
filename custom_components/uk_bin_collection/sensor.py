@@ -3,7 +3,6 @@
 from datetime import datetime, timedelta
 import json
 import logging
-import asyncio
 from typing import Any, Dict
 
 from json import JSONDecodeError
@@ -11,17 +10,15 @@ from json import JSONDecodeError
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.components.sensor import SensorEntity
-from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.update_coordinator import (
     CoordinatorEntity,
     DataUpdateCoordinator,
-    UpdateFailed,
 )
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_time_change
-import homeassistant.helpers.config_validation as cv
 
+from .bin_settings import BinSettings
 from .const import (
     DOMAIN,
     LOG_PREFIX,
@@ -29,9 +26,8 @@ from .const import (
     STATE_ATTR_NEXT_COLLECTION,
     DEVICE_CLASS,
     STATE_ATTR_COLOUR,
-    PLATFORMS,
 )
-from uk_bin_collection.uk_bin_collection.collect_data import UKBinCollectionApp
+from .coordinator import add_entities_as_they_appear
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,57 +50,14 @@ async def async_setup_entry(
     # Get icon_color_mapping from config
     icon_color_mapping = config_entry.data.get("icon_color_mapping", "{}")
 
-    # Create sensor entities
-    entities = create_sensor_entities(
-        coordinator, config_entry.entry_id, icon_color_mapping
-    )
+    keep_paused = BinSettings.from_options(config_entry.options).keep_paused
 
-    # Register all sensor entities with Home Assistant
-    async_add_entities(entities)
+    def sensors() -> list:
+        return create_sensor_entities(
+            coordinator, config_entry.entry_id, icon_color_mapping, keep_paused
+        )
 
-    _add_following_date_sensors_later(
-        config_entry, coordinator, entities, async_add_entities
-    )
-
-
-def _add_following_date_sensors_later(
-    config_entry, coordinator, entities, async_add_entities
-) -> None:
-    """Add a bin's following-date sensor if a later refresh first supplies the date."""
-    # Bins set up without one, for example because a council's detail page was down.
-    waiting = {
-        entity._bin_type: entity
-        for entity in entities
-        if isinstance(entity, UKBinCollectionDataSensor)
-    }
-    for entity in entities:
-        if (
-            isinstance(entity, UKBinCollectionAttributeSensor)
-            and entity._attribute_type == FOLLOWING_DATE
-        ):
-            del waiting[entity._bin_type]
-
-    @callback
-    def add_newly_dated() -> None:
-        following_dates = coordinator.following_collection_dates or {}
-        ready = [bin_type for bin_type in waiting if following_dates.get(bin_type)]
-        if not ready:
-            return
-        new_entities = []
-        for bin_type in ready:
-            main = waiting.pop(bin_type)
-            new_entities.append(
-                _attribute_sensor(
-                    coordinator,
-                    bin_type,
-                    FOLLOWING_DATE,
-                    main._device_id,
-                    main._icon_color_mapping,
-                )
-            )
-        async_add_entities(new_entities)
-
-    config_entry.async_on_unload(coordinator.async_add_listener(add_newly_dated))
+    add_entities_as_they_appear(config_entry, coordinator, sensors, async_add_entities)
 
 
 def _attribute_sensor(coordinator, bin_type, attr, device_id, icon_color_map):
@@ -115,12 +68,13 @@ def _attribute_sensor(coordinator, bin_type, attr, device_id, icon_color_map):
     )
 
 
-def create_sensor_entities(coordinator, entry_id, icon_color_mapping):
-    """Create sensor entities based on coordinator data."""
+def create_sensor_entities(coordinator, entry_id, icon_color_mapping, keep_paused=()):
+    """Create the sensors for each bin with a date, and for each one kept regardless."""
     entities = []
     icon_color_map = load_icon_color_mapping(icon_color_mapping)
 
-    for bin_type in coordinator.data.keys():
+    paused = sorted(set(keep_paused) - coordinator.data.keys())
+    for bin_type in [*coordinator.data, *paused]:
         device_id = f"{entry_id}_{bin_type}"
 
         # Main bin sensor

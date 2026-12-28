@@ -1,0 +1,173 @@
+{
+  "entry1_Blue recycling bin": {
+    "attributes": {
+      "colour": "blue",
+      "days": 10,
+      "device_class": "bin_collection_schedule",
+      "friendly_name": "Home Blue recycling bin",
+      "icon": "mdi:recycle",
+      "next_collection": "07/01/2027"
+    },
+    "entity_id": "sensor.home_blue_recycling_bin",
+    "state": "In 10 days"
+  },
+  "entry1_Blue recycling bin_bin_type": {
+    "attributes": {
+      "colour": "blue",
+      "friendly_name": "Home Blue recycling bin Bin Type",
+      "icon": "mdi:recycle",
+      "next_collection": "2027-01-07"
+    },
+    "entity_id": "sensor.home_blue_recycling_bin_bin_type",
+    "state": "Blue recycling bin"
+  },
+  "entry1_Blue recycling bin_calendar": {
+    "attributes": {
+      "all_day": true,
+      "description": "",
+      "end_time": "2027-01-08 00:00:00",
+      "friendly_name": "Home Blue recycling bin Calendar Device Home Blue recycling bin Calendar",
+      "location": "",
+      "message": "Blue recycling bin Collection",
+      "start_time": "2027-01-07 00:00:00"
+    },
+    "entity_id": "calendar.home_blue_recycling_bin_calendar_device_home_blue_recycling_bin_calendar",
+    "state": "off"
+  },
+  "entry1_Blue recycling bin_colour": {
+    "attributes": {
+      "colour": "blue",
+      "friendly_name": "Home Blue recycling bin Colour",
+      "icon": "mdi:recycle",
+      "next_collection": "2027-01-07"
+    },
+    "entity_id": "sensor.home_blue_recycling_bin_colour",
+    "state": "blue"
+  },
+  "entry1_Blue recycling bin_days_until_collection": {
+    "attributes": {
+      "colour": "blue",
+      "friendly_name": "Home Blue recycling bin Days Until Collection",
+      "icon": "mdi:recycle",
+      "next_collection": "2027-01-07"
+    },
+    "entity_id": "sensor.home_blue_recycling_bin_days_until_collection",
+    "state": "10"
+  },
+  "entry1_Blue recycling bin_next_collection_date": {
+    "attributes": {
+      "colour": "blue",
+      "friendly_name": "Home Blue recycling bin Next Collection Date",
+      "icon": "mdi:recycle",
+      "next_collection": "2027-01-07"
+    },
+    "entity_id": "sensor.home_blue_recycling_bin_next_collection_date",
+    "state": "07/01/2027"
+  },
+  "entry1_Blue recycling bin_next_collection_human_readable": {
+    "attributes": {
+      "colour": "blue",
+      "friendly_name": "Home Blue recycling bin Next Collection Human Readable",
+      "icon": "mdi:recycle",
+      "next_collection": "2027-01-07"
+    },
+    "entity_id": "sensor.home_blue_recycling_bin_next_collection_human_readable",
+    "state": "In 10 days"
+  },
+  "entry1_Green general waste bin": {
+    "attributes": {
+      "colour": "black",
+      "days": 3,
+      "device_class": "bin_collection_schedule",
+      "friendly_name": "Home Green general waste bin",
+      "icon": "mdi:trash-can",
+      "next_collection": "31/12/2026"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin",
+    "state": "In 3 days"
+  },
+  "entry1_Green general waste bin_bin_type": {
+    "attributes": {
+      "colour": "black",
+      "friendly_name": "Home Green general waste bin Bin Type",
+      "icon": "mdi:trash-can",
+      "next_collection": "2026-12-31"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin_bin_type",
+    "state": "Green general waste bin"
+  },
+  "entry1_Green general waste bin_calendar": {
+    "attributes": {
+      "all_day": true,
+      "description": "",
+      "end_time": "2027-01-01 00:00:00",
+      "friendly_name": "Home Green general waste bin Calendar Device Home Green general waste bin Calendar",
+      "location": "",
+      "message": "Green general waste bin Collection",
+      "start_time": "2026-12-31 00:00:00"
+    },
+    "entity_id": "calendar.home_green_general_waste_bin_calendar_device_home_green_general_waste_bin_calendar",
+    "state": "off"
+  },
+  "entry1_Green general waste bin_colour": {
+    "attributes": {
+      "colour": "black",
+      "friendly_name": "Home Green general waste bin Colour",
+      "icon": "mdi:trash-can",
+      "next_collection": "2026-12-31"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin_colour",
+    "state": "black"
+  },
+  "entry1_Green general waste bin_days_until_collection": {
+    "attributes": {
+      "colour": "black",
+      "friendly_name": "Home Green general waste bin Days Until Collection",
+      "icon": "mdi:trash-can",
+      "next_collection": "2026-12-31"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin_days_until_collection",
+    "state": "3"
+  },
+  "entry1_Green general waste bin_following_collection_date": {
+    "attributes": {
+      "colour": "black",
+      "friendly_name": "Home Green general waste bin Following Collection Date",
+      "icon": "mdi:trash-can",
+      "next_collection": "2026-12-31"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin_following_collection_date",
+    "state": "14/01/2027"
+  },
+  "entry1_Green general waste bin_next_collection_date": {
+    "attributes": {
+      "colour": "black",
+      "friendly_name": "Home Green general waste bin Next Collection Date",
+      "icon": "mdi:trash-can",
+      "next_collection": "2026-12-31"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin_next_collection_date",
+    "state": "31/12/2026"
+  },
+  "entry1_Green general waste bin_next_collection_human_readable": {
+    "attributes": {
+      "colour": "black",
+      "friendly_name": "Home Green general waste bin Next Collection Human Readable",
+      "icon": "mdi:trash-can",
+      "next_collection": "2026-12-31"
+    },
+    "entity_id": "sensor.home_green_general_waste_bin_next_collection_human_readable",
+    "state": "In 3 days"
+  },
+  "entry1_raw_json": {
+    "attributes": {
+      "friendly_name": "entry1 Raw JSON",
+      "raw_data": {
+        "Blue recycling bin": "2027-01-07",
+        "Green general waste bin": "2026-12-31"
+      }
+    },
+    "entity_id": "sensor.entry1_raw_json",
+    "state": "{\"Green general waste bin\": \"31/12/2026\", \"Blue recycling bin\": \"07/01/2027\"}"
+  }
+}

@@ -10,19 +10,38 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 
-import collections  # At the top with other imports
-
 from .const import (
     CONFIG_ENTRY_VERSION,
     DOMAIN,
     LOG_PREFIX,
     SELENIUM_SERVER_URLS,
     BROWSER_BINARIES,
-    INPUT_JSON_URL,
     redact_config_data,
 )
+from . import build_ukbcd_args
+from .check_details import CheckDetailsSteps
+from .councils import (
+    COUNCIL_DETAILS,
+    async_fetch_councils,
+    council_help,
+    council_settings,
+)
+from .household import async_forget_household
+from .merge_step import async_reload_later
+from .options_flow import BinOptionsFlow
 
 _LOGGER = logging.getLogger(__name__)
+
+# Entry fields that decide what is fetched. Changing one is worth checking.
+FETCH_FIELDS = ("url", "uprn", "postcode", "number", "usrn", "web_driver")
+# Entry fields that still apply after moving to another council.
+HOUSEHOLD_FIELDS = (
+    "name",
+    "auto_refresh_enabled",
+    "update_interval",
+    "timeout",
+    "icon_color_mapping",
+)
 
 
 def resolve_auto_refresh_default(existing_data: Dict[str, Any]) -> bool:
@@ -35,14 +54,26 @@ def resolve_auto_refresh_default(existing_data: Dict[str, Any]) -> bool:
     return existing_data.get("auto_refresh_enabled", True)
 
 
-class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class UkBinCollectionConfigFlow(
+    CheckDetailsSteps, config_entries.ConfigFlow, domain=DOMAIN
+):
     """Handle a config flow for UkBinCollection."""
 
     VERSION = CONFIG_ENTRY_VERSION
 
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        """The Configure screen."""
+        return BinOptionsFlow(config_entry)
+
     def __init__(self):
         self.councils_data: Optional[Dict[str, Any]] = None
         self.data: Dict[str, Any] = {}
+        # The entry being reconfigured, or None while adding one.
+        self.existing_entry: Optional[config_entries.ConfigEntry] = None
+        # Offered in the details form, but only saved if the council asks for them.
+        self.old_details: Dict[str, Any] = {}
         self.council_names: list = []
         self.council_options: list = []
         self.selenium_checked: bool = False
@@ -55,30 +86,21 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Handle the initial step."""
         errors = {}
 
-        if self.councils_data is None:
-            self.councils_data = await self.get_councils_json()
-            if not self.councils_data:
-                _LOGGER.error("Council data is unavailable.")
-                return self.async_abort(reason="Council Data Unavailable")
-
-            self.council_names = list(self.councils_data.keys())
-            self.council_options = [
-                self.councils_data[name]["wiki_name"] for name in self.council_names
-            ]
-            _LOGGER.debug("Loaded council data: %s", self.council_names)
+        if not await self._async_load_councils():
+            return self.async_abort(reason="councils_unavailable")
 
         if user_input is not None:
             _LOGGER.debug("User input received: %s", redact_config_data(user_input))
             # Validate user input
             if not user_input.get("name"):
-                errors["name"] = "Name is required."
+                errors["name"] = "name"
             if not user_input.get("council"):
-                errors["council"] = "Council is required."
+                errors["council"] = "council"
 
             # Validate JSON mapping if provided
             if user_input.get("icon_color_mapping"):
                 if not self.is_valid_json(user_input["icon_color_mapping"]):
-                    errors["icon_color_mapping"] = "Invalid JSON format."
+                    errors["icon_color_mapping"] = "invalid_json"
 
             # Check for duplicate entries
             if not errors:
@@ -90,29 +112,19 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         redact_config_data(existing_entry.data).get("name"),
                     )
 
+            council_key = None
             if not errors:
-                # Map selected wiki_name back to council key
                 council_key = self.map_wiki_name_to_council_key(user_input["council"])
                 if not council_key:
-                    errors["council"] = "Invalid council selected."
-                    return self.async_show_form(
-                        step_id="user", data_schema=..., errors=errors
-                    )
-                user_input["council"] = council_key
+                    errors["council"] = "council"
 
-                # Add original_parser if it's an alias
-                if "original_parser" in self.councils_data[council_key]:
-                    user_input["original_parser"] = self.councils_data[council_key][
-                        "original_parser"
-                    ]
-                user_input["council"] = council_key
+            if council_key:
+                council_info = self.councils_data[council_key]
                 self.data.update(user_input)
-
+                self.data.update(council_settings(council_key, council_info))
                 _LOGGER.debug(
                     "User input after mapping: %s", redact_config_data(self.data)
                 )
-
-                # Proceed to the council step
                 return await self.async_step_council()
 
         # Show the initial form
@@ -142,29 +154,15 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Validate JSON mapping if provided
             if user_input.get("icon_color_mapping"):
                 if not self.is_valid_json(user_input["icon_color_mapping"]):
-                    errors["icon_color_mapping"] = "Invalid JSON format."
+                    errors["icon_color_mapping"] = "invalid_json"
 
-            # Handle 'skip_get_url' if necessary
-            if council_info.get("skip_get_url", False):
-                user_input["skip_get_url"] = True
-                user_input["url"] = council_info.get("url", "")
-
-            # Merge user_input with existing data
             self.data.update(user_input)
-
-            # If no errors, create the config entry
             if not errors:
-                _LOGGER.info(
-                    "%s Creating config entry with data: %s",
-                    LOG_PREFIX,
-                    redact_config_data(self.data),
-                )
-                return self.async_create_entry(title=self.data["name"], data=self.data)
-            else:
-                _LOGGER.debug("Errors in council step: %s", errors)
+                return await self.async_step_check_details()
+            _LOGGER.debug("Errors in council step: %s", errors)
 
         # Prepare description placeholders
-        description_placeholders = {}
+        description_placeholders = {"help": council_help(council_info)}
         if requires_selenium:
             description = await self.perform_selenium_checks(council_key)
             description_placeholders["selenium_message"] = description
@@ -174,10 +172,54 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         # Show the form
         return self.async_show_form(
             step_id="council",
-            data_schema=await self.get_council_schema(council_key),
+            data_schema=self.add_suggested_values_to_schema(
+                await self.get_council_schema(council_key),
+                {**self.old_details, **self.data},
+            ),
             errors=errors,
             description_placeholders=description_placeholders,
         )
+
+    async def async_step_edit_details(self, user_input=None):
+        """Go back to the council's details, with what was entered."""
+        return await self.async_step_council()
+
+    async def async_step_save(self, user_input=None):
+        """Add the entry, or update the one being reconfigured."""
+        entry = self.existing_entry
+        if entry is None:
+            _LOGGER.info(
+                "%s Creating config entry with data: %s",
+                LOG_PREFIX,
+                redact_config_data(self.data),
+            )
+            return self.async_create_entry(title=self.data["name"], data=self.data)
+
+        if self.data["council"] != entry.data.get("council"):
+            # Otherwise the new council's bins would look like renamed old ones.
+            await async_forget_household(self.hass, entry.entry_id)
+        self.hass.config_entries.async_update_entry(
+            entry, title=self.data["name"], data=self.data
+        )
+        async_reload_later(self.hass, entry)
+        _LOGGER.info("Configuration updated for entry: %s", entry.entry_id)
+        return self.async_abort(reason="reconfigure_successful")
+
+    def scraper_args(self) -> list:
+        return build_ukbcd_args(self.data)
+
+    async def _async_load_councils(self) -> bool:
+        """Fetch the list of councils once. Returns whether there is one."""
+        if self.councils_data is None:
+            self.councils_data = await self.get_councils_json()
+            if not self.councils_data:
+                _LOGGER.error("Council data is unavailable.")
+                return False
+        self.council_names = list(self.councils_data)
+        self.council_options = [
+            council["wiki_name"] for council in self.councils_data.values()
+        ]
+        return True
 
     async def async_step_reconfigure(self, user_input: Optional[Dict[str, Any]] = None):
         """Handle reconfiguration of the integration."""
@@ -193,61 +235,29 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         if existing_entry is None:
             _LOGGER.error("Reconfiguration failed: Config entry not found.")
-            return self.async_abort(reason="Reconfigure Failed")
+            return self.async_abort(reason="reconfigure_failed")
 
-        if self.councils_data is None:
-            self.councils_data = await self.get_councils_json()
-            self.council_names = list(self.councils_data.keys())
-            self.council_options = [
-                self.councils_data[name]["wiki_name"] for name in self.council_names
-            ]
-            _LOGGER.debug("Loaded council data for reconfiguration.")
+        if not await self._async_load_councils():
+            return self.async_abort(reason="councils_unavailable")
 
+        self.existing_entry = existing_entry
         council_key = existing_entry.data.get("council")
         council_info = self.councils_data.get(council_key, {})
         council_wiki_name = council_info.get("wiki_name", "")
 
         if user_input is not None:
             _LOGGER.debug("Reconfigure user input: %s", redact_config_data(user_input))
-            # Map selected wiki_name back to council key
-            council_key = self.map_wiki_name_to_council_key(user_input["council"])
-            user_input["council"] = council_key
-
-            # Validate update_interval
-            update_interval = user_input.get("update_interval")
-            if update_interval is not None:
-                try:
-                    update_interval = int(update_interval)
-                    if update_interval < 1:
-                        errors["update_interval"] = "Must be at least 1 hour."
-                except ValueError:
-                    errors["update_interval"] = "Invalid number."
-
             # Validate JSON mapping if provided
             if user_input.get("icon_color_mapping"):
                 if not self.is_valid_json(user_input["icon_color_mapping"]):
-                    errors["icon_color_mapping"] = "Invalid JSON format."
+                    errors["icon_color_mapping"] = "invalid_json"
 
+            chosen_key = self.map_wiki_name_to_council_key(user_input["council"])
+            if not chosen_key:
+                errors["council"] = "council"
             if not errors:
-                # Merge the user input with existing data
-                data = {**existing_entry.data, **user_input}
-                data["icon_color_mapping"] = user_input.get("icon_color_mapping", "")
-                # Drop the legacy key so entries don't carry both flags.
-                data.pop("manual_refresh_only", None)
-
-                self.hass.config_entries.async_update_entry(
-                    existing_entry,
-                    title=user_input.get("name", existing_entry.title),
-                    data=data,
-                )
-                # Trigger a data refresh by reloading the config entry
-                await self.hass.config_entries.async_reload(existing_entry.entry_id)
-                _LOGGER.info(
-                    "Configuration updated for entry: %s", existing_entry.entry_id
-                )
-                return self.async_abort(reason="Reconfigure Successful")
-            else:
-                _LOGGER.debug("Errors in reconfiguration: %s", errors)
+                return await self._async_reconfigure(chosen_key, user_input)
+            _LOGGER.debug("Errors in reconfiguration: %s", errors)
 
         # Build the schema with existing data
         schema = self.build_reconfigure_schema(
@@ -258,40 +268,35 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="reconfigure_confirm",
             data_schema=schema,
             errors=errors,
-            description_placeholders={"selenium_message": ""},
+            description_placeholders={"help": council_help(council_info)},
         )
 
+    async def _async_reconfigure(self, council_key: str, user_input: Dict[str, Any]):
+        """Continue with valid answers: ask for a new council's details, or save."""
+        before = self.existing_entry.data
+        answers = {**before, "icon_color_mapping": "", **user_input}
+        # The legacy key would contradict `auto_refresh_enabled`.
+        answers.pop("manual_refresh_only", None)
+        settings = council_settings(council_key, self.councils_data[council_key])
+
+        if council_key != before.get("council"):
+            self.data = {k: answers[k] for k in HOUSEHOLD_FIELDS if k in answers}
+            self.data.update(settings)
+            self.old_details = {
+                field: answers[field] for field in COUNCIL_DETAILS if field in answers
+            }
+            return await self.async_step_council()
+
+        # Entries from before this was handled can have another council's scraper.
+        answers.pop("original_parser", None)
+        self.data = {**settings, **answers, "council": council_key}
+        if any(self.data.get(k) != before.get(k) for k in FETCH_FIELDS):
+            return await self.async_step_check_details()
+        return await self.async_step_save()
+
     async def get_councils_json(self) -> Dict[str, Any]:
-        """Fetch and return the supported councils data, including aliases and sorted alphabetically."""
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(INPUT_JSON_URL) as response:
-                    response.raise_for_status()
-                    data_text = await response.text()
-                    original_data = json.loads(data_text)
-
-                    normalized_data = {}
-                    for key, value in original_data.items():
-                        normalized_data[key] = value
-                        for alias in value.get("supported_councils", []):
-                            alias_data = value.copy()
-                            alias_data["original_parser"] = key
-                            alias_data["wiki_name"] = (
-                                f"{alias.replace('Council', ' Council')} (via Google Calendar)"
-                            )
-                            normalized_data[alias] = alias_data
-
-                    # Sort alphabetically by key (council ID)
-                    sorted_data = dict(sorted(normalized_data.items()))
-
-                    _LOGGER.debug(
-                        "Loaded and sorted %d councils (with aliases)", len(sorted_data)
-                    )
-                    return sorted_data
-
-        except Exception as e:
-            _LOGGER.exception("Error fetching council data: %s", e)
-            return {}
+        """Fetch and return the supported councils data."""
+        return await async_fetch_councils()
 
     async def get_council_schema(self, council: str) -> vol.Schema:
         """Generate the form schema based on council requirements."""
@@ -362,12 +367,7 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         ]
 
         # Form field -> the input.json key that says the council uses it
-        council_keys = {
-            "uprn": "uprn",
-            "postcode": "postcode",
-            "number": "house_number",
-            "web_driver": "web_driver",
-        }
+        council_keys = {**COUNCIL_DETAILS, "web_driver": "web_driver"}
 
         for field_name, validator in optional_fields:
             if field_name in existing_data:
@@ -517,185 +517,3 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> config_entries.FlowResult:
         """Handle import from configuration.yaml."""
         return await self.async_step_user(import_config)
-
-
-class UkBinCollectionOptionsFlowHandler(config_entries.OptionsFlow):
-    """Handle options flow for UkBinCollection."""
-
-    def __init__(self, config_entry):
-        """Initialize options flow."""
-        # `OptionsFlow.config_entry` is a read-only property in newer Home
-        # Assistant versions (it looks the entry up via
-        # `hass.config_entries.async_get_known_entry`, which needs `.hass`
-        # wired up by the real flow manager first). Store it under our own
-        # name and expose it back out with a property of our own, rather
-        # than relying on `OptionsFlowWithConfigEntry` - that class still
-        # calls into Home Assistant's stack-inspecting deprecation reporter,
-        # which raises when it can't identify a genuinely-loaded integration
-        # on the call stack.
-        self._config_entry = config_entry
-        self.councils_data: Optional[Dict[str, Any]] = None
-        self.council_names: list = []
-        self.council_options: list = []
-
-    @property
-    def config_entry(self):
-        """Return the config entry this options flow was created for."""
-        return self._config_entry
-
-    async def async_step_init(self, user_input=None):
-        """Manage the options."""
-        errors = {}
-        existing_data = self.config_entry.data
-
-        # Fetch council data
-        self.councils_data = await self.get_councils_json()
-        if not self.councils_data:
-            _LOGGER.error("Council data is unavailable for options flow.")
-            return self.async_abort(reason="Council Data Unavailable")
-
-        self.council_names = list(self.councils_data.keys())
-        self.council_options = [
-            self.councils_data[name]["wiki_name"] for name in self.council_names
-        ]
-        _LOGGER.debug("Loaded council data for options flow.")
-
-        if user_input is not None:
-            _LOGGER.debug("Options flow user input: %s", redact_config_data(user_input))
-            # Map selected wiki_name back to council key
-            council_key = self.map_wiki_name_to_council_key(user_input["council"])
-            user_input["council"] = council_key
-
-            # Validate update_interval
-            update_interval = user_input.get("update_interval")
-            if update_interval is not None:
-                try:
-                    update_interval = int(update_interval)
-                    if update_interval < 1:
-                        errors["update_interval"] = "Must be at least 1 hour."
-                except ValueError:
-                    errors["update_interval"] = "Invalid number."
-
-            # Validate JSON mapping if provided
-            if user_input.get("icon_color_mapping"):
-                if not UkBinCollectionConfigFlow.is_valid_json(
-                    user_input["icon_color_mapping"]
-                ):
-                    errors["icon_color_mapping"] = "Invalid JSON format."
-
-            # Polling is disabled at runtime when auto_refresh_enabled is
-            # false; keep the numeric update_interval so it stays valid for the
-            # schema defaults and is remembered if polling is re-enabled.
-
-            if not errors:
-                # Merge the user input with existing data
-                data = {**existing_data, **user_input}
-                data["icon_color_mapping"] = user_input.get("icon_color_mapping", "")
-                # Drop the legacy key so entries don't carry both flags.
-                data.pop("manual_refresh_only", None)
-
-                self.hass.config_entries.async_update_entry(
-                    self.config_entry,
-                    data=data,
-                )
-                # Trigger a data refresh by reloading the config entry
-                await self.hass.config_entries.async_reload(self.config_entry.entry_id)
-                _LOGGER.info("Options updated and config entry reloaded.")
-                return self.async_create_entry(title="", data={})
-            else:
-                _LOGGER.debug("Errors in options flow: %s", errors)
-
-        # Build the form with existing data
-        schema = self.build_options_schema(existing_data)
-
-        return self.async_show_form(
-            step_id="init",
-            data_schema=schema,
-            errors=errors,
-            description_placeholders={"cancel": "Press Cancel to abort setup."},
-        )
-
-    async def get_councils_json(self) -> Dict[str, Any]:
-        """Fetch and return the supported councils data."""
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(INPUT_JSON_URL) as response:
-                    response.raise_for_status()
-                    data_text = await response.text()
-                    return json.loads(data_text)
-        except aiohttp.ClientError as e:
-            _LOGGER.error(
-                "HTTP error while fetching council data for options flow: %s", e
-            )
-        except json.JSONDecodeError as e:
-            _LOGGER.error("Error decoding council data JSON for options flow: %s", e)
-        except Exception as e:
-            _LOGGER.exception(
-                "Unexpected error while fetching council data for options flow: %s", e
-            )
-        return {}
-
-    def build_options_schema(self, existing_data: Dict[str, Any]) -> vol.Schema:
-        """Build the schema for the options flow with existing data."""
-        council_current_key = existing_data.get("council", "")
-        try:
-            council_current_wiki = self.council_options[
-                self.council_names.index(council_current_key)
-            ]
-        except (ValueError, IndexError):
-            council_current_wiki = ""
-
-        fields = {
-            vol.Required("name", default=existing_data.get("name", "")): str,
-            vol.Required("council", default=council_current_wiki): vol.In(
-                self.council_options
-            ),
-            vol.Optional(
-                "auto_refresh_enabled",
-                default=resolve_auto_refresh_default(existing_data),
-            ): bool,
-            vol.Required(
-                "update_interval", default=existing_data.get("update_interval", 12)
-            ): vol.All(cv.positive_int, vol.Range(min=1)),
-        }
-
-        optional_fields = [
-            ("icon_color_mapping", cv.string),
-            # Add other optional fields if necessary
-        ]
-
-        for field_name, validator in optional_fields:
-            if field_name in existing_data:
-                fields[vol.Optional(field_name, default=existing_data[field_name])] = (
-                    validator
-                )
-
-        return vol.Schema(fields)
-
-    def map_wiki_name_to_council_key(self, wiki_name: str) -> str:
-        """Map the council wiki name back to the council key."""
-        try:
-            index = self.council_options.index(wiki_name)
-            council_key = self.council_names[index]
-            _LOGGER.debug(
-                "Mapped wiki name '%s' to council key '%s'.", wiki_name, council_key
-            )
-            return council_key
-        except ValueError:
-            _LOGGER.error("Wiki name '%s' not found in council options.", wiki_name)
-            return ""
-
-    @staticmethod
-    def is_valid_json(json_str: str) -> bool:
-        """Validate if a string is valid JSON."""
-        try:
-            json.loads(json_str)
-            return True
-        except json.JSONDecodeError as e:
-            _LOGGER.debug("JSON decode error in options flow: %s", e)
-            return False
-
-
-async def async_get_options_flow(config_entry):
-    """Get the options flow for this handler."""
-    return UkBinCollectionOptionsFlowHandler(config_entry)

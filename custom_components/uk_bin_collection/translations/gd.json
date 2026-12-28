@@ -3,66 +3,261 @@
     "config": {
         "step": {
             "user": {
-                "title": "Tagh a’ chomhairle",
+                "title": "Cuir na biona agad ris",
+                "description": "Chì thu dè na biona a chaidh a lorg mus tèid dad a shàbhaladh.",
                 "data": {
-                    "name": "Ainm Àite",
+                    "name": "Ainm airson an t-seòlaidh seo",
                     "council": "Comhairle",
-                    "auto_refresh_enabled": "Ùraich an sensor gu fèin-obrachail",                    
-                    "local_browser": "Na ruith air frithealaiche Selenium iomallach, cleachd stàladh ionadail de Chrome an àite",
-                    "icon_color_mapping": "JSON gus Seòrsa Biona a mhapadh airson Dath agus Ìomhaigh faic: https://github.com/robbrad/UKBinCollectionData"
+                    "auto_refresh_enabled": "Faigh cinn-latha ùra gu fèin-obrachail",
+                    "icon_color_mapping": "Ìomhaigheagan is dathan (roghainneil)"
                 },
-                "description": "Feuch an toir thu sùil [an seo](https://github.com/robbrad/UKBinCollectionData#requesting-your-council) mura h-eil do chomhairle air a liostadh"
+                "data_description": {
+                    "name": "Thèid a chleachdadh ann an ainmean nan sensoran agad, mar eisimpleir Dachaigh.",
+                    "auto_refresh_enabled": "Ma tha seo dheth, chan fhaighear cinn-latha ach aig àm tòiseachaidh agus leis a' ghnìomh ùrachaidh làimhe.",
+                    "icon_color_mapping": "Fàg seo falamh. Tha e nas fhasa an suidheachadh às dèidh làimh le Rèitich. Tha am bogsa seo airson JSON a th' agad mu thràth."
+                }
             },
             "council": {
-                "title": "Thoir seachad mion-fhiosrachadh na comhairle",
+                "title": "An seòladh agad",
+                "description": "{help}\n\n{selenium_message}",
                 "data": {
-                    "url": "URL gus dàta cruinneachadh biona fhaighinn",
-                    "timeout": "An ùine ann an diogan airson cho fada bu chòir don sensor feitheamh airson dàta",
-                    "update_interval": "Am i n-uaireanta idir nuashonruithe",
-                    "uprn": "UPRN (Àireamh Iomraidh Seilbh Aonraic)",
-                    "postcode": "Còd-puist an t-seòladh",
-                    "number": "Àireamh an taighe den t-seòladh",
-                    "usrn": "USRN (Àireamh Iomraidh Sràid Aonraic)",
-                    "web_driver": "Gus ruith air Frithealaiche Selenium iomallach cuir a-steach an URL Frithealaiche Selenium",
-                    "headless": "Ruith Selenium ann am modh gun cheann (air a mholadh)",
-                    "local_browser": "Na ruith air frithealaiche Selenium iomallach, cleachd stàladh ionadail de Chrome an àite",
-                    "submit": "Cuir a-steach"
+                    "url": "Seòladh-lìn",
+                    "uprn": "UPRN",
+                    "postcode": "Còd-puist",
+                    "number": "Àireamh no ainm an taighe",
+                    "usrn": "USRN",
+                    "web_driver": "Seòladh Selenium",
+                    "headless": "Ruith am brabhsair gun uinneag",
+                    "local_browser": "Cleachd brabhsair air an inneal seo",
+                    "timeout": "An ùine feitheimh as fhaide (diogan)",
+                    "update_interval": "Uairean eadar ùrachaidhean"
                 },
-                "description": "Feuch an toir thu sùil air inntrigeadh [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) na comhairle agad airson mion-fhiosrachadh air dè a chur a-steach.\n{selenium_message}"
+                "data_description": {
+                    "url": "An duilleag leis na cruinneachaidhean biona agad. Tha an nòta gu h-àrd ag innse dè a chuireas tu a-steach.",
+                    "uprn": "An àireamh a dh'aithnicheas an togalach agad.",
+                    "number": "Mar a sgrìobhas a' chomhairle e san t-seòladh agad.",
+                    "usrn": "An àireamh a dh'aithnicheas an t-sràid agad.",
+                    "web_driver": "Feumaidh làrach-lìn na comhairle seo brabhsair. Cuir a-steach seòladh slàn an fhrithealaiche Selenium agad, leis a' phort (4444 mar as trice).",
+                    "headless": "Fàg seo air mur eil thu airson coimhead air ag obair.",
+                    "local_browser": "Cleachdaidh seo Chrome no Chromium a tha stàlaichte còmhla ri Home Assistant an àite frithealaiche Selenium.",
+                    "timeout": "Àrdaich seo ma tha làrach-lìn na comhairle slaodach no ma tha feum aice air brabhsair.",
+                    "update_interval": "Is ann ainneamh a dh'atharraicheas cinn-latha, agus mar sin tha 12 gu leòr dhan mhòr-chuid."
+                }
             },
             "reconfigure_confirm": {
-                "title": "Ùraich mion-fhiosrachadh na comhairle",
+                "title": "Atharraich do chomhairle no an seòladh agad",
+                "description": "{help}",
                 "data": {
-                    "url": "URL gus dàta cruinneachadh biona fhaighinn",
-                    "timeout": "An ùine ann an diogan airson cho fada bu chòir don sensor feitheamh airson dàta",
-                    "update_interval": "Am i n-uaireanta idir nuashonruithe",
-                    "uprn": "UPRN (Àireamh Iomraidh Seilbh Aonraic)",
-                    "postcode": "Còd-puist an t-seòladh",
-                    "number": "Àireamh an taighe den t-seòladh",
-                    "usrn": "USRN (Àireamh Iomraidh Sràid Aonraic)",
-                    "web_driver": "Gus ruith air Frithealaiche Selenium iomallach cuir a-steach an URL Frithealaiche Selenium",
-                    "headless": "Ruith Selenium ann am modh gun cheann (air a mholadh)",
-                    "auto_refresh_enabled": "Ùraich an sensor gu fèin-obrachail",
-                    "local_browser": "Na ruith air frithealaiche Selenium iomallach, cleachd stàladh ionadail de Chrome an àite",
-                    "icon_color_mapping": "JSON gus Seòrsa Biona a mhapadh airson Dath agus Ìomhaigh faic: https://github.com/robbrad/UKBinCollectionData",
-                    "submit": "Cuir a-steach"
+                    "name": "Ainm airson an t-seòlaidh seo",
+                    "council": "Comhairle",
+                    "auto_refresh_enabled": "Faigh cinn-latha ùra gu fèin-obrachail",
+                    "url": "Seòladh-lìn",
+                    "uprn": "UPRN",
+                    "postcode": "Còd-puist",
+                    "number": "Àireamh no ainm an taighe",
+                    "usrn": "USRN",
+                    "web_driver": "Seòladh Selenium",
+                    "headless": "Ruith am brabhsair gun uinneag",
+                    "local_browser": "Cleachd brabhsair air an inneal seo",
+                    "timeout": "An ùine feitheimh as fhaide (diogan)",
+                    "update_interval": "Uairean eadar ùrachaidhean",
+                    "icon_color_mapping": "Ìomhaigheagan is dathan (JSON)"
                 },
-                "description": "Feuch an toir thu sùil air inntrigeadh [wiki](https://github.com/robbrad/UKBinCollectionData/wiki/Councils) na comhairle agad airson mion-fhiosrachadh air dè a chur a-steach."
+                "data_description": {
+                    "name": "Thèid a chleachdadh ann an ainmean nan sensoran agad, mar eisimpleir Dachaigh.",
+                    "council": "Ma thaghas tu tè eile, thèid am fiosrachadh aice iarraidh ort an uair sin.",
+                    "auto_refresh_enabled": "Ma tha seo dheth, chan fhaighear cinn-latha ach aig àm tòiseachaidh agus leis a' ghnìomh ùrachaidh làimhe.",
+                    "url": "An duilleag leis na cruinneachaidhean biona agad. Tha an nòta gu h-àrd ag innse dè a chuireas tu a-steach.",
+                    "uprn": "An àireamh a dh'aithnicheas an togalach agad.",
+                    "number": "Mar a sgrìobhas a' chomhairle e san t-seòladh agad.",
+                    "usrn": "An àireamh a dh'aithnicheas an t-sràid agad.",
+                    "web_driver": "Feumaidh làrach-lìn na comhairle seo brabhsair. Cuir a-steach seòladh slàn an fhrithealaiche Selenium agad, leis a' phort (4444 mar as trice).",
+                    "headless": "Fàg seo air mur eil thu airson coimhead air ag obair.",
+                    "local_browser": "Cleachdaidh seo Chrome no Chromium a tha stàlaichte còmhla ri Home Assistant an àite frithealaiche Selenium.",
+                    "timeout": "Àrdaich seo ma tha làrach-lìn na comhairle slaodach no ma tha feum aice air brabhsair.",
+                    "update_interval": "Is ann ainneamh a dh'atharraicheas cinn-latha, agus mar sin tha 12 gu leòr dhan mhòr-chuid.",
+                    "icon_color_mapping": "Tha e nas fhasa iad seo atharrachadh le Rèitich."
+                }
+            },
+            "found": {
+                "title": "An iad seo na biona agad?",
+                "description": "Thug a' chomhairle seachad na h-ath chruinneachaidhean seo:\n\n{bins}",
+                "menu_options": {
+                    "save": "'S iad, sàbhail",
+                    "edit_details": "Chan iad, atharraich am fiosrachadh"
+                }
+            },
+            "not_found": {
+                "title": "Cha deach biona a lorg",
+                "description": "Cha tug am fiosrachadh seo cruinneachadh sam bith:\n\n> {problem}\n\nDh'fhaodadh gu bheil e ceàrr, no gu bheil làrach-lìn na comhairle sìos. Ma shàbhaileas tu e co-dhiù, cumaidh e air a' feuchainn.",
+                "menu_options": {
+                    "edit_details": "Atharraich am fiosrachadh",
+                    "save": "Sàbhail co-dhiù"
+                }
             }
         },
         "error": {
             "name": "Cuir a-steach ainm àite mas e do thoil e",
             "council": "Tagh comhairle mas e do thoil e",
-            "selenium_unavailable": "❌ Chan eil frithealaiche Selenium ruigsinneach. Dèan cinnteach gu bheil e a’ ruith aig http://localhost:4444 no http://selenium:4444. [Stiùireadh Stèidheachaidh](https://example.com/selenium-setup)",
-            "chromium_not_found": "❌ Chan eil brabhsair Chromium air a chuir a-steach. Stàlaich Chromium no Google Chrome mas e do thoil e. [Stiùireadh Stàlaidh](https://example.com/chromium-install)"
+            "invalid_json": "Chan e JSON dligheach a tha seo. Thoir sùil air na camagan, na comharran-labhairt agus na cromagan, no fàg falamh e.",
+            "duplicate_entry": "Tha clàr leis an ainm seo agad mu thràth. Tagh fear eile."
+        },
+        "progress": {
+            "check_details": "A' faighneachd dhan chomhairle mu na cruinneachaidhean agad. Faodaidh seo mionaid a thoirt, no nas fhaide ma tha feum aig a' chomhairle air brabhsair."
+        },
+        "abort": {
+            "councils_unavailable": "Cha b' urrainnear liosta nan comhairlean a luchdadh a-nuas. Thoir sùil air a' cheangal eadar-lìn agad is feuch ris a-rithist.",
+            "reconfigure_failed": "Chan eil an clàr seo ann tuilleadh.",
+            "reconfigure_successful": "Air a shàbhaladh. Nochdaidh na cinn-latha ùra a dh'aithghearr."
         }
     },
     "options": {
         "step": {
             "init": {
-                "data": {
-                    "auto_refresh_enabled": "Ùraich an sensor gu fèin-obrachail"
+                "title": "Na biona agad",
+                "menu_options": {
+                    "merge": "Co-aonaich dà ainm airson an aon bhiona",
+                    "undo": "Neo-dhèan co-aonadh",
+                    "appearance": "Suidhich ìomhaigheag is dath biona",
+                    "reliability": "Tagh dè thachras nuair a tha cinn-latha a dhìth"
                 }
+            },
+            "merge": {
+                "title": "Co-aonaich dà ainm airson an aon bhiona",
+                "description": "Cleachd seo nuair a bheir a' chomhairle dà ainm air aon bhiona, mar eisimpleir fear eile aig àm na Nollaige.",
+                "data": {
+                    "name": "An t-ainm seo",
+                    "into": "'s e an aon bhiona ri"
+                },
+                "data_description": {
+                    "name": "Sguiridh na sensoran aige de dh'ùrachadh.",
+                    "into": "Leanaidh na sensoran aige orra, le cinn-latha an dà chuid."
+                }
+            },
+            "confirm_merge": {
+                "title": "Thoir sùil mus co-aonaich thu",
+                "description": "**Bidh na h-ainmean seo nan aon bhiona:**\n{names}\n\n**Cumaidh e sensoran:** {kept}\n\n**Na h-ath chinn-latha:**\n{dates}\n\n**Sguiridh iad seo de dh'ùrachadh.** Thoir sùil a bheil fèin-obrachadh no deas-bhòrd gan cleachdadh:\n{old_entities}\n\nFuirichidh an eachdraidh aig gach seann sensor. 'S urrainn dhut seo a neo-dhèanamh an dèidh làimh ann an Rèitich.",
+                "data": {
+                    "remove_old": "Sguab às cuideachd na sensoran a sguireas de dh'ùrachadh"
+                },
+                "data_description": {
+                    "remove_old": "Fàg seo dheth gus an eachdraidh aca a chumail. 'S urrainn dhut an sguabadh às an dèidh làimh."
+                }
+            },
+            "undo": {
+                "title": "Neo-dhèan co-aonadh",
+                "description": "Bidh gach ainm a thaghas tu na bhiona fa leth a-rithist.",
+                "data": {
+                    "names": "Co-aonaidhean ri neo-dhèanamh"
+                },
+                "data_description": {
+                    "names": "Tòisichidh na sensoran aca air ùrachadh a-rithist."
+                }
+            },
+            "appearance": {
+                "title": "Suidhich ìomhaigheag is dath biona",
+                "data": {
+                    "bin": "Biona"
+                }
+            },
+            "bin_appearance": {
+                "title": "{bin}",
+                "description": "Falamhaich bogsa gus tilleadh dhan bhun-roghainn.",
+                "data": {
+                    "icon": "Ìomhaigheag",
+                    "color": "Dath"
+                },
+                "data_description": {
+                    "color": "Tagh dath, no taip d' fhacal no do chòd fhèin, mar navy no #2e7d32. Seallaidh sensor dath a' bhiona e, sa Bheurla ma thig e on liosta."
+                }
+            },
+            "reliability": {
+                "title": "Nuair a tha cinn-latha a dhìth",
+                "data": {
+                    "match_notes": "Làimhsich na biona seo mar an aon rud nuair a chuireas a' chomhairle nòta ann an camagan riutha",
+                    "keep_paused": "Cùm sensoran nam biona seo fhad 's nach eil dad air a chur air dòigh",
+                    "keep_dates": "Cùm a' sealltainn nan ceann-latha mu dheireadh air a bheil fios nuair nach gabh a' chomhairle ruigsinn"
+                },
+                "data_description": {
+                    "match_notes": "Mar eisimpleir, bhiodh \"Blue bin (Easter)\" air a chunntadh mar \"Blue bin\".",
+                    "keep_paused": "Feumail airson sgudal gàrraidh a sguireas thar a' gheamhraidh. Às aonais seo, cha bhi na sensoran ri làimh an dèidh ath-thòiseachadh.",
+                    "keep_dates": "Innsidh an sensor Action Needed dhut fhathast nuair a tha na cinn-latha air an sàbhaladh bho roimhe."
+                }
+            }
+        },
+        "error": {
+            "same_bin": "'S e an aon bhiona a tha annta mu thràth. Tagh dà fhear eadar-dhealaichte, no neo-dhèan an co-aonadh aca an toiseach.",
+            "matched_by_note": "Bhiodh {names} co-aonaichte fhathast, a chionn 's gu bheil nòtaichean ann an camagan gam maidseadh airson a' bhiona sin. Cuir sin dheth an toiseach, fo dè thachras nuair a tha cinn-latha a dhìth.",
+            "would_merge": "Dhèanadh seo co-aonadh air {names} cuideachd. Ma tha sin ceart, co-aonaich fhèin e an toiseach gus an toir thu sùil air na cinn-latha."
+        },
+        "abort": {
+            "no_bins": "Cha deach biona a lorg fhathast. Feuch ris a-rithist nuair a bhios an amalachadh air cinn-latha fhaighinn."
+        }
+    },
+    "issues": {
+        "new_bin_name": {
+            "title": "{place}: an e fear de na biona agad a tha ann an \"{name}\"?",
+            "fix_flow": {
+                "step": {
+                    "init": {
+                        "title": "Ainm biona ùr",
+                        "description": "Tha **{name}** air liosta na comhairle a-nis. Dh'fhaodadh gur e ainm ùr a th' ann air biona a th' agad mu thràth.",
+                        "menu_options": {
+                            "same_bin": "'S e fear de na biona agam a th' ann",
+                            "different_bin": "'S e biona eile a th' ann"
+                        }
+                    },
+                    "same_bin": {
+                        "title": "Dè am biona a th' ann?",
+                        "description": "'S e **{name}** an aon bhiona ri:",
+                        "data": {
+                            "bin": "Biona",
+                            "keep_new": "Cùm sensoran an ainm ùir an àite nan seann fheadhainn"
+                        },
+                        "data_description": {
+                            "keep_new": "Fàg seo dheth ma tha fèin-obrachadh no deas-bhòrd agad a' cleachdadh nan seann sensoran."
+                        }
+                    },
+                    "confirm_merge": {
+                        "title": "Thoir sùil mus co-aonaich thu",
+                        "description": "**Bidh na h-ainmean seo nan aon bhiona:**\n{names}\n\n**Cumaidh e sensoran:** {kept}\n\n**Na h-ath chinn-latha:**\n{dates}\n\n**Sguiridh iad seo de dh'ùrachadh.** Thoir sùil a bheil fèin-obrachadh no deas-bhòrd gan cleachdadh:\n{old_entities}\n\nFuirichidh an eachdraidh aig gach seann sensor. 'S urrainn dhut seo a neo-dhèanamh an dèidh làimh ann an Rèitich.",
+                        "data": {
+                            "remove_old": "Sguab às cuideachd na sensoran a sguireas de dh'ùrachadh"
+                        },
+                        "data_description": {
+                            "remove_old": "Fàg seo dheth gus an eachdraidh aca a chumail. 'S urrainn dhut an sguabadh às an dèidh làimh."
+                        }
+                    }
+                },
+                "abort": {
+                    "not_running": "Chan eil an amalachadh a' ruith an-dràsta. Feuch ris a-rithist nuair a ghabhas a' chomhairle ruigsinn.",
+                    "already_answered": "Chaidh dèiligeadh ri seo mu thràth."
+                }
+            }
+        },
+        "details_missing": {
+            "title": "{place}: tha a' chomhairle ag iarraidh barrachd fiosrachaidh",
+            "description": "Cha b' urrainnear cinn-latha fhaighinn on ùrachadh mu dheireadh, agus tha a' chomhairle ag iarraidh a-nis: {details}.\n\nRach gu Roghainnean > Innealan is seirbheisean > UK Bin Collection Data, fosgail an clàr-taice airson {place}, tagh Ath-rèitich agus lìon a-steach iad."
+        },
+        "council_unavailable": {
+            "title": "{place}: gun chinn-latha biona fad còrr is latha",
+            "description": "Cha tug làrach-lìn na comhairle cinn-latha seachad fad còrr is 24 uair a thìde. Dh'fhaodadh gu bheil i sìos, no gun do dh'atharraich i.\n\nGu tric fuasglaidh seo leis fhèin. Mura fuasgail, thoir sùil airson ùrachadh air UK Bin Collection Data, agus an uair sin faic an do dh'aithris cuideigin e mu thràth aig {issues_url}."
+        }
+    },
+    "selector": {
+        "bin_colour": {
+            "options": {
+                "black": "Dubh",
+                "blue": "Gorm",
+                "brown": "Donn",
+                "green": "Uaine",
+                "grey": "Glas",
+                "orange": "Orains",
+                "pink": "Pinc",
+                "purple": "Purpaidh",
+                "red": "Dearg",
+                "white": "Geal",
+                "yellow": "Buidhe"
             }
         }
     }

@@ -23,6 +23,16 @@ from uk_bin_collection.uk_bin_collection.collect_data import UKBinCollectionApp
 from uk_bin_collection.uk_bin_collection.common import check_paon
 
 
+@pytest.fixture(autouse=True)
+def no_household():
+    """The mocked Home Assistant has no storage; test_bin_changes.py uses a real one."""
+    with patch(
+        "custom_components.uk_bin_collection.async_open_household",
+        AsyncMock(return_value=None),
+    ):
+        yield
+
+
 class DummyUKBinCollectionApp:
     def __init__(self):
         self.args = None

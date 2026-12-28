@@ -48,10 +48,22 @@ jobs:
       - name: Build package
         run: poetry build
 
+      # Home Assistant users see the release text in the Marketplace or HACS. Hand-written notes for this
+      # version go above the generated list of pull requests; without any, only the list is used.
+      - name: Find release notes
+        run: |
+          notes="docs/release-notes/${RELEASE_VERSION}.md"
+          if [ -f "$notes" ]; then
+            echo "RELEASE_NOTES_FILE=$notes" >> "$GITHUB_ENV"
+          else
+            echo "::notice::No $notes, so the release only lists its pull requests"
+          fi
+
       - name: Create GitHub release
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ env.RELEASE_VERSION }}
+          bodyFile: ${{ env.RELEASE_NOTES_FILE }}
           generateReleaseNotes: true
           artifacts: "dist/*"
           token: ${{ secrets.GITHUB_TOKEN }}

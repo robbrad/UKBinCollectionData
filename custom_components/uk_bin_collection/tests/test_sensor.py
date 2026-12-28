@@ -265,7 +265,7 @@ async def test_async_setup_entry(hass, mock_config_entry):
 
     # 3) Patch sensor’s UKBinCollectionApp calls if needed
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps({"bins": []})
@@ -289,7 +289,7 @@ async def test_async_setup_entry(hass, mock_config_entry):
 async def test_coordinator_fetch(hass):
     """Test the data fetch by the coordinator."""
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(MOCK_BIN_COLLECTION_DATA)
@@ -323,7 +323,7 @@ async def test_bin_sensor(hass, mock_config_entry):
 
     with freeze_time("2023-10-14"):
         with patch(
-            "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+            "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
         ) as mock_app:
             mock_app_instance = mock_app.return_value
             mock_app_instance.run.return_value = json.dumps(MOCK_BIN_COLLECTION_DATA)
@@ -365,7 +365,7 @@ async def test_raw_json_sensor(hass, mock_config_entry):
     hass.data = {}
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(MOCK_BIN_COLLECTION_DATA)
@@ -404,7 +404,7 @@ async def test_bin_sensor_custom_icon_color(hass, mock_config_entry):
 
     # Patch UKBinCollectionApp
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         # Mock run method to return JSON data for testing
@@ -453,7 +453,7 @@ async def test_bin_sensor_today_collection(hass, freezer, mock_config_entry):
     hass.data = {}
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         # Mock run method to return JSON data for testing
@@ -501,7 +501,7 @@ async def test_bin_sensor_tomorrow_collection(hass, freezer, mock_config_entry):
     hass.data = {}
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         # Mock run method to return JSON data for testing
@@ -551,7 +551,7 @@ async def test_bin_sensor_partial_custom_icon_color(hass, mock_config_entry):
     hass.data = {}
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(custom_data)
@@ -622,7 +622,7 @@ async def test_raw_json_sensor_invalid_data(hass, mock_config_entry):
     invalid_data = "Invalid JSON String"
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = invalid_data  # Not a valid JSON
@@ -688,7 +688,7 @@ def process_bin_data_duplicate_bin_types(freezer):
 async def test_coordinator_timeout_error(hass, mock_config_entry):
     """Test coordinator handles timeout errors correctly."""
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         # Simulate run raising TimeoutError
@@ -718,7 +718,7 @@ async def test_coordinator_timeout_error(hass, mock_config_entry):
 async def test_coordinator_json_decode_error(hass, mock_config_entry):
     """Test coordinator handles JSON decode errors correctly."""
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         # Simulate run returning invalid JSON
@@ -752,7 +752,7 @@ async def test_coordinator_json_decode_error(hass, mock_config_entry):
 async def test_coordinator_general_exception(hass, mock_config_entry):
     """Test coordinator handles general exceptions correctly."""
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         # Simulate run raising a general exception
@@ -853,7 +853,7 @@ async def test_bin_sensor_state_today(hass, mock_config_entry, freezer):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -894,7 +894,7 @@ async def test_bin_sensor_state_tomorrow(hass, mock_config_entry, freezer):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -932,7 +932,7 @@ async def test_bin_sensor_state_in_days(hass, mock_config_entry, freezer):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -970,7 +970,7 @@ async def test_bin_sensor_missing_data(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -1009,7 +1009,7 @@ async def test_raw_json_sensor_invalid_data(hass, mock_config_entry):
     invalid_data = "Invalid JSON String"
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = invalid_data
@@ -1049,7 +1049,7 @@ async def test_sensor_available_property(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app_valid:
         mock_app_valid_instance = mock_app_valid.return_value
         mock_app_valid_instance.run.return_value = json.dumps(data_valid)
@@ -1076,7 +1076,7 @@ async def test_sensor_available_property(hass, mock_config_entry):
     data_unknown = {"bins": []}
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app_unknown:
         mock_app_unknown_instance = mock_app_unknown.return_value
         mock_app_unknown_instance.run.return_value = json.dumps(data_unknown)
@@ -1102,7 +1102,7 @@ async def test_sensor_available_property(hass, mock_config_entry):
     # Case 3: the coordinator update itself failed - the sensor should go
     # Unavailable regardless of any previously cached state.
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app_failed:
         mock_app_failed_instance = mock_app_failed.return_value
         mock_app_failed_instance.run.return_value = json.dumps(data_valid)
@@ -1145,7 +1145,7 @@ async def test_data_sensor_missing_icon_or_color(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -1204,7 +1204,7 @@ async def test_attribute_sensor_with_complete_mappings(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -1259,7 +1259,7 @@ async def test_data_sensor_color_property_missing_or_none(hass, mock_config_entr
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app_missing_color:
         mock_app_missing_color_instance = mock_app_missing_color.return_value
         mock_app_missing_color_instance.run.return_value = json.dumps(data)
@@ -1301,7 +1301,7 @@ async def test_data_sensor_color_property_missing_or_none(hass, mock_config_entr
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app_none_color:
         mock_app_none_color_instance = mock_app_none_color.return_value
         mock_app_none_color_instance.run.return_value = json.dumps(data_none_color)
@@ -1349,7 +1349,7 @@ async def test_sensor_available_property(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app_valid:
         mock_app_valid_instance = mock_app_valid.return_value
         mock_app_valid_instance.run.return_value = json.dumps(data_valid)
@@ -1384,7 +1384,7 @@ async def test_coordinator_empty_data(hass, mock_config_entry):
     empty_data = {"bins": []}
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(empty_data)
@@ -1453,7 +1453,7 @@ async def test_data_sensor_device_info(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -1501,7 +1501,7 @@ async def test_data_sensor_default_icon(hass, mock_config_entry):
     }
 
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps(data)
@@ -1547,7 +1547,7 @@ async def test_manual_refresh_service(hass, mock_config_entry):
 
     # Create a coordinator
     with patch(
-        "custom_components.uk_bin_collection.sensor.UKBinCollectionApp"
+        "custom_components.uk_bin_collection.coordinator.UKBinCollectionApp"
     ) as mock_app:
         mock_app_instance = mock_app.return_value
         mock_app_instance.run.return_value = json.dumps({"bins": []})
