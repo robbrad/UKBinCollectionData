@@ -250,7 +250,9 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 _LOGGER.debug("Errors in reconfiguration: %s", errors)
 
         # Build the schema with existing data
-        schema = self.build_reconfigure_schema(existing_entry.data, council_wiki_name)
+        schema = self.build_reconfigure_schema(
+            existing_entry.data, council_wiki_name, council_info
+        )
 
         return self.async_show_form(
             step_id="reconfigure_confirm",
@@ -324,9 +326,16 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return vol.Schema(fields)
 
     def build_reconfigure_schema(
-        self, existing_data: Dict[str, Any], council_wiki_name: str
+        self,
+        existing_data: Dict[str, Any],
+        council_wiki_name: str,
+        council_info: Dict[str, Any],
     ) -> vol.Schema:
-        """Build the schema for reconfiguration with existing data."""
+        """Build the schema for reconfiguration with existing data.
+
+        Also offers the inputs the council now asks for that the entry does not have,
+        so a council that starts needing a house number can be given one.
+        """
         fields = {
             vol.Required("name", default=existing_data.get("name", "")): str,
             vol.Required("council", default=council_wiki_name): vol.In(
@@ -352,11 +361,21 @@ class UkBinCollectionConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ("timeout", vol.All(vol.Coerce(int), vol.Range(min=10))),
         ]
 
+        # Form field -> the input.json key that says the council uses it
+        council_keys = {
+            "uprn": "uprn",
+            "postcode": "postcode",
+            "number": "house_number",
+            "web_driver": "web_driver",
+        }
+
         for field_name, validator in optional_fields:
             if field_name in existing_data:
                 fields[vol.Optional(field_name, default=existing_data[field_name])] = (
                     validator
                 )
+            elif council_keys.get(field_name) in council_info:
+                fields[vol.Optional(field_name)] = validator
 
         fields[
             vol.Optional(
