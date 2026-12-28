@@ -1038,6 +1038,8 @@ single-address case) and #2396 (Gedling: master already reads the portal without
 ### Fixed on top
 - Trafford added (#2386), Hertsmere alternating weeks (#2375), Oxford blank date (#2389),
   East Cambridgeshire (#2404), the Home Assistant reconfigure form (#2377, #2373).
+- Cheshire East returned only the next few jobs; it now reads the full year. Its live test
+  passed throughout, because a short list is still a valid one.
 - Found in review of the contributed code: Tower Hamlets recursed on every run; East
   Cambridgeshire and Torridge never fetched the new AchieveForms token.
 

@@ -1,13 +1,54 @@
-from typing import Any, Dict, Optional
+import re
+from datetime import datetime
+from typing import Any, Dict
 
-from bs4 import BeautifulSoup, NavigableString, Tag
+import requests
+import urllib3
+from bs4 import BeautifulSoup
 
-from uk_bin_collection.uk_bin_collection.common import *
+from uk_bin_collection.uk_bin_collection.common import check_uprn, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 """
 This module provides bin collection data for Cheshire East Council.
 """
+
+JOB_LIST_URL = (
+    "https://online.cheshireeast.gov.uk/MyCollectionDay/SearchByAjax/GetBartecJobList"
+)
+
+
+def normalise_bin_type(name: str) -> str:
+    """The council names one bin three ways; keep the one sensors already use."""
+    return re.sub(r"^(?:Empty (?:Bin )?)?(?=Standard )", "Empty ", name.strip())
+
+
+def parse_job_list(html: str, today: datetime) -> Dict[str, Any]:
+    """Read every collection from today on out of the council's job list.
+
+    The visible table only previews the next few jobs, which weekly food waste
+    fills up, so the hidden list behind the calendar download is read instead.
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    jobs = set()
+    for row in soup.select("table.full-job-list-for-posting tr"):
+        name = row.find("input", {"name": re.compile(r"\.Name$")})
+        start = row.find("input", {"name": re.compile(r"\.ScheduledStart$")})
+        if not name or not start:
+            continue
+        day = datetime.strptime(start["value"].split()[0], date_format)
+        if day.date() >= today.date():
+            jobs.add((day, normalise_bin_type(name["value"])))
+
+    if not jobs:
+        raise ValueError("Cheshire East lists no collections for this UPRN")
+
+    return {
+        "bins": [
+            {"type": bin_type, "collectionDate": day.strftime(date_format)}
+            for day, bin_type in sorted(jobs)
+        ]
+    }
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -16,57 +57,18 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: Any, **kwargs: Any) -> Dict[str, Any]:
+        user_uprn = kwargs.get("uprn")
+        if user_uprn:
+            url = f"{JOB_LIST_URL}?uprn={user_uprn}"
+        elif kwargs.get("url"):
+            # Users of the old setup stored the whole job list URL.
+            url = kwargs.get("url")
+        else:
+            check_uprn(user_uprn)  # raises a clear "Invalid UPRN" error
 
-        try:
-            user_uprn = kwargs.get("uprn")
-            if user_uprn:
-                url = f"https://online.cheshireeast.gov.uk/MyCollectionDay/SearchByAjax/GetBartecJobList?uprn={user_uprn}"
-            elif kwargs.get("url"):
-                # This is a fallback for if the user stored a URL in old system. Ensures backwards compatibility.
-                url = kwargs.get("url")
-            else:
-                check_uprn(user_uprn)  # raises a clear "Invalid UPRN" error
-        except Exception as e:
-            raise ValueError(f"Error getting identifier: {str(e)}")
-
-        # Add warning suppression for the insecure request
-        import urllib3
-
+        # The council's certificate chain does not verify.
         urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        response = requests.get(url, verify=False, timeout=60)
+        response.raise_for_status()
 
-        # Make request with SSL verification disabled
-        page = requests.get(url, verify=False)
-
-        soup = BeautifulSoup(page.text, features="html.parser")
-
-        bin_data_dict: Dict[str, Any] = {"bins": []}
-
-        table: Optional[Tag | NavigableString] = soup.find(
-            "table", {"class": "job-details"}
-        )
-
-        if isinstance(table, Tag):  # Ensure we only proceed if 'table' is a Tag
-            rows = table.find_all("tr", {"class": "data-row"})
-
-            for row in rows:
-                cells = row.find_all(
-                    "td",
-                    {
-                        "class": lambda L: isinstance(L, str)
-                        and L.startswith("visible-cell")
-                    },  # Explicitly check if L is a string
-                )
-                labels: list[Tag] = cells[0].find_all("label") if cells else []
-
-                if len(labels) >= 3:
-                    bin_type: str = labels[2].get_text(strip=True)
-                    collection_date: str = labels[1].get_text(strip=True)
-
-                    bin_data_dict["bins"].append(
-                        {
-                            "type": bin_type,
-                            "collectionDate": collection_date,
-                        }
-                    )
-
-        return bin_data_dict
+        return parse_job_list(response.text, datetime.now())
