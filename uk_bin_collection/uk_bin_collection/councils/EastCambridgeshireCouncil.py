@@ -15,7 +15,7 @@ class CouncilClass(AbstractGetBinDataClass):
         COLLECTIONS_LOOKUP_ID = "6784e74793b68"  # this is the integration id in json
         PROCESS_ID = "2c7575a6-0139-4555-9d8a-ab504a44d989"
         STAGE_ID = "94ee5097-94db-474d-bc7a-d1796e3ab83a"
-        AUTH_LOOKUP_ID = "69d8f92eea3cf"
+        AUTH_LOOKUP_ID = "64f7354c7f8a9"
 
         # set date ranges
         today = datetime.today().date()
@@ -25,7 +25,13 @@ class CouncilClass(AbstractGetBinDataClass):
         )  # The default query on the council website gives 6 weeks
 
         requests.packages.urllib3.disable_warnings()
-        s = AchieveFormsSession()
+        form_url = (
+            f"https://{HOSTNAME}/AchieveForms/?mode=fill&consentMessage=yes"
+            f"&form_uri=sandbox-publish://AF-Process-{PROCESS_ID}/AF-Stage-{STAGE_ID}/definition.json"
+            f"&process=1&process_uri=sandbox-processes://AF-Process-{PROCESS_ID}"
+            f"&process_id=AF-Process-{PROCESS_ID}"
+        )
+        s = AchieveFormsSession(form_url)
         s.headers.update(
             {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"

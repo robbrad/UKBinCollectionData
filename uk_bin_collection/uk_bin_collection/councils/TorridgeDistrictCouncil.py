@@ -44,7 +44,13 @@ class CouncilClass(AbstractGetBinDataClass):
         api_url = f"https://{self.HOSTNAME}/apibroker/runLookup"
         initial_url = f"https://{self.HOSTNAME}/AchieveForms/"
 
-        s = AchieveFormsSession()
+        form_url = (
+            f"https://{self.HOSTNAME}/AchieveForms/?mode=fill&consentMessage=yes"
+            f"&form_uri=sandbox-publish://AF-Process-{self.PROCESS_ID}/AF-Stage-{self.STAGE_ID}/definition.json"
+            f"&process=1&process_uri=sandbox-processes://AF-Process-{self.PROCESS_ID}"
+            f"&process_id=AF-Process-{self.PROCESS_ID}"
+        )
+        s = AchieveFormsSession(form_url)
         s.headers.update(
             {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"

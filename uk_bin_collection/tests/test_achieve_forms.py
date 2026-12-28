@@ -1,3 +1,4 @@
+import importlib
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -51,3 +52,19 @@ def test_lookup_carries_the_form_token():
 def test_closed_forms_say_so():
     with pytest.raises(ValueError, match="closed at the moment"):
         run("<h1>Online forms and payments unavailable</h1>")
+
+
+@pytest.mark.parametrize(
+    "council", ["EastCambridgeshireCouncil", "TorridgeDistrictCouncil"]
+)
+def test_councils_that_skip_isauthenticated_name_their_form_page(council):
+    """Without a form page no token is fetched and the lookup is refused."""
+    module = importlib.import_module(
+        f"uk_bin_collection.uk_bin_collection.councils.{council}"
+    )
+    with patch.object(
+        module, "AchieveFormsSession", side_effect=RuntimeError("stop")
+    ) as session, pytest.raises(RuntimeError):
+        module.CouncilClass().parse_data("", uprn="100090000000")
+
+    assert "form_uri=sandbox-publish://AF-Process-" in session.call_args.args[0]
