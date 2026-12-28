@@ -13,6 +13,7 @@ This integration allows you to configure the collection details for your local U
     - [Checking Your Details](#checking-your-details)
     - [Selenium \& Chromium Checks](#selenium--chromium-checks)
   - [Changing Things Later](#changing-things-later)
+  - [Icons and Colours](#icons-and-colours)
   - [When a Council Changes a Bin's Name](#when-a-council-changes-a-bins-name)
   - [When Dates Are Missing](#when-dates-are-missing)
   - [Action Needed Sensor](#action-needed-sensor)
@@ -95,6 +96,18 @@ If you change your council or address in **Reconfigure**, the new details are ch
 
 ---
 
+## Icons and Colours
+
+1. Choose **Configure > Set a bin's icon and colour**, then the bin.
+2. Pick an icon.
+3. Pick a colour from the list, or type your own word or code, such as `navy` or `#2e7d32`.
+
+The colour is the state of `sensor.<name>_<bin>_colour`, for your automations and dashboards. It does not tint the icon. A colour from the list is saved as its English word in lower case, such as `green`, whatever language you use. Without a choice, it is `black`.
+
+Clear a box to go back to the default. The [JSON](#icon-color-mapping-json-example) in **Reconfigure** holds the same choices, so you can edit them in either place.
+
+---
+
 ## When a Council Changes a Bin's Name
 
 Some councils rename a bin for a while, for example `Green general waste bin` becomes `Green general waste bin (Christmas and New Year)`. The integration can't be sure that they are the same bin, so it never merges them by itself:
@@ -105,7 +118,10 @@ Some councils rename a bin for a while, for example `Green general waste bin` be
 
 After merging, the sensors you kept show the earliest date from either name, and carry on when the council changes the name back. Their entity IDs stay the same, so automations and dashboards keep working. The sensors of the other name are left in place, unavailable, unless you tick the box to delete them. Past history is not combined.
 
-You can also merge bins, or undo a merge, at any time in **Configure**.
+You can also do this at any time in **Configure**:
+
+- **Merge two names for the same bin**, with the same preview first.
+- **Undo a merge.** The name becomes its own bin again, and its sensors start updating again.
 
 ---
 
@@ -192,7 +208,7 @@ automation:
 
 ## Icon Color Mapping JSON Example
 
-Below is an example of a valid JSON configuration for the **icon_color_mapping** field. This mapping allows you to customize the icons and colors for different bin types in the sensor platform. The bin name **must match** the name of the bin returned from the council. You can also set these one bin at a time in **Configure**, without writing JSON. If you have merged bins, use the name whose sensors you kept.
+Below is an example of a valid JSON configuration for the **icon_color_mapping** field. This mapping allows you to customize the icons and colors for different bin types in the sensor platform. The bin name **must match** the name of the bin returned from the council. You can also set these one bin at a time in [**Configure**](#icons-and-colours), without writing JSON. If you have merged bins, use the name whose sensors you kept.
 
 ```json
 {
