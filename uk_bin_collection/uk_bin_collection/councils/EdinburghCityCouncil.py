@@ -430,7 +430,8 @@ class CouncilClass(AbstractGetBinDataClass):
                 "GARDEN_WINTER_BREAKS."
             )
 
-        bindata = {"bins": []}
+        # Anything only the live calendar has, such as a tree, is kept
+        bindata = {"bins": list(live["bins"]) if live else []}
 
         food_start = min([refuse_start, recycling_start, glass_start])
 

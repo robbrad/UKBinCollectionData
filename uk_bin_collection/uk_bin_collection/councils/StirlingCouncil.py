@@ -96,7 +96,7 @@ def _address_start(paon, candidates):
     Keeps the street when it follows a comma ("Flat 1, 35 Baker Street"), but not
     the town ("5 Sunnylaw Road, Bridge of Allan"), which suggestions leave out.
     """
-    parts = [p.strip() for p in paon.split(",") if p.strip()]
+    parts = [" ".join(p.split()) for p in paon.split(",") if p.strip()]
     streets = {c.get("name", "").split(",")[0].strip().lower() for c in candidates}
     if len(parts) > 1 and parts[0].lower() not in streets:
         return f"{parts[0]} {parts[1]}"

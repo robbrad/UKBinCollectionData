@@ -48,3 +48,11 @@ def test_each_date_takes_its_shape_and_the_marked_exceptions():
 def test_a_date_without_a_shape_is_an_error():
     with pytest.raises(ValueError, match="no bin marked"):
         read_calendar(WORDS, [])
+
+
+def test_an_unknown_bin_beside_a_marker_is_an_error_not_a_dropped_date():
+    with pytest.raises(ValueError, match="no bin marked"):
+        read_calendar(
+            WORDS[:3],
+            [shape((0.5, 0.5, 0.5, 0.5), 226, 127), shape(NO_GREEN, 253, 129)],
+        )

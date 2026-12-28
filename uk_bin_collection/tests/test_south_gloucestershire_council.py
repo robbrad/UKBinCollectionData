@@ -3,6 +3,7 @@
 from datetime import datetime, timedelta
 
 import pytest
+from freezegun import freeze_time
 
 from uk_bin_collection.uk_bin_collection.councils import (
     SouthGloucestershireCouncil as sg,
@@ -63,6 +64,7 @@ def test_existing_services_keep_their_names(run):
     }
 
 
+@freeze_time("2026-12-28")
 def test_ahp_collection_is_returned(run):
     bins = run([_service("AHP", 4)])
     expected = (datetime.today() + timedelta(days=4)).strftime("%d/%m/%Y")

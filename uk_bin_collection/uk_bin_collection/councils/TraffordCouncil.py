@@ -64,7 +64,7 @@ def read_calendar(words: list, shapes: list) -> list:
             } - {None}
             day = date(int(year["text"]), MONTHS[label["text"]], int(number["text"]))
             bins = marks - {"green only", "no green"}
-            if not marks:
+            if not bins and "green only" not in marks:
                 raise ValueError(f"Trafford's calendar has no bin marked for {day}")
             if "no green" not in marks:
                 bins.add(GREEN)
