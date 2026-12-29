@@ -367,9 +367,8 @@
         "postcode": "NR10 3FD",
         "skip_get_url": true,
         "url": "https://area.southnorfolkandbroadland.gov.uk/FindAddress",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Broadland",
-        "wiki_note": "Use house number and postcode. Requires Selenium."
+        "wiki_note": "Use house number and postcode. If the number isn't enough to find your address, enter the full address as the council's site shows it."
     },
     "BromleyBoroughCouncil": {
         "LAD24CD": "E09000006",
