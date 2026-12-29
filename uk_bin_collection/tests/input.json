@@ -973,7 +973,7 @@
         "uprn": "100061349083",
         "url": "https://www.epsom-ewell.gov.uk",
         "wiki_name": "Epsom and Ewell",
-        "wiki_note": "Pass the UPRN, or your postcode and house number. You can find the UPRN using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
+        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find your UPRN."
     },
     "ErewashBoroughCouncil": {
         "LAD24CD": "E07000036",
@@ -1841,7 +1841,7 @@
         "uprn": "100100688819",
         "url": "https://www.newport.gov.uk/",
         "wiki_name": "Newport",
-        "wiki_note": "Pass the UPRN, or your postcode and house number. You can find the UPRN using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
+        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find your UPRN."
     },
     "NorthAyrshireCouncil": {
         "LAD24CD": "S12000021",
