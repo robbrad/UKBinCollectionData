@@ -381,19 +381,49 @@ async def test_async_unload_entry_success(hass, dummy_config_entry):
 # --- Test build_ukbcd_args ---
 def test_build_ukbcd_args_excludes_keys():
     config_data = {
+        "name": "My Bins",
         "council": "Test Council",
         "url": "http://example.com",
-        "skip_get_url": "should be excluded",
+        "timeout": 60,
         "custom_arg": "value",
     }
     args = build_ukbcd_args(config_data)
     # Check that the first two arguments are the council and url.
     assert args[0] == "Test Council"
     assert args[1] == "http://example.com"
-    # The custom_arg should be included, but skip_get_url should not.
+    # The custom_arg should be included, but excluded keys should not.
     args_str = " ".join(args)
     assert "--custom_arg=value" in args_str
-    assert "skip_get_url" not in args_str
+    assert "timeout" not in args_str
+    assert "My Bins" not in args_str
+
+
+def test_build_ukbcd_args_passes_skip_get_url_flag():
+    config_data = {
+        "council": "EastHertsCouncil",
+        "url": "https://www.eastherts.gov.uk",
+        "skip_get_url": True,
+        "uprn": "10023088183",
+    }
+    args = build_ukbcd_args(config_data)
+    assert "--skip_get_url" in args
+    assert "--uprn=10023088183" in args
+
+    app = UKBinCollectionApp()
+    app.set_args(args)
+    assert app.parsed_args.skip_get_url is True
+    assert app.parsed_args.uprn == "10023088183"
+
+
+def test_build_ukbcd_args_omits_skip_get_url_when_false_or_absent():
+    for extra in ({}, {"skip_get_url": False}):
+        args = build_ukbcd_args(
+            {"council": "TestCouncil", "url": "https://example.com", **extra}
+        )
+        assert "--skip_get_url" not in args
+        app = UKBinCollectionApp()
+        app.set_args(args)
+        assert app.parsed_args.skip_get_url is False
 
 
 # --- Test HouseholdBinCoordinator update ---

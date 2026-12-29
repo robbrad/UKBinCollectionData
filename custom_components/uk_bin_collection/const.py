@@ -30,7 +30,6 @@ EXCLUDED_ARG_KEYS = {
     "name",
     "council",
     "url",
-    "skip_get_url",
     "local_browser",
     "timeout",
     "icon_color_mapping",
