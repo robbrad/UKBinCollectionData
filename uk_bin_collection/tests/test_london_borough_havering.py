@@ -6,14 +6,17 @@ import pytest
 
 from uk_bin_collection.uk_bin_collection.councils import LondonBoroughHavering as module
 from uk_bin_collection.uk_bin_collection.councils.LondonBoroughHavering import (
+    SECTIGO_DV_R36_INTERMEDIATE,
     CouncilClass,
-    _IntermediateAdapter,
     havering_session,
+)
+from uk_bin_collection.uk_bin_collection.intermediate_certificate import (
+    IntermediateCertificateAdapter,
 )
 
 
 def test_the_embedded_intermediate_is_trusted_alongside_the_normal_roots():
-    adapter = _IntermediateAdapter()
+    adapter = IntermediateCertificateAdapter(SECTIGO_DV_R36_INTERMEDIATE)
     adapter.init_poolmanager(1, 1)
     context = adapter.poolmanager.connection_pool_kw["ssl_context"]
 
@@ -30,10 +33,11 @@ def test_only_havering_gets_the_extra_trust():
     session = havering_session()
 
     assert isinstance(
-        session.get_adapter("https://api-prd.havering.gov.uk/x"), _IntermediateAdapter
+        session.get_adapter("https://api-prd.havering.gov.uk/x"),
+        IntermediateCertificateAdapter,
     )
     assert not isinstance(
-        session.get_adapter("https://example.com/"), _IntermediateAdapter
+        session.get_adapter("https://example.com/"), IntermediateCertificateAdapter
     )
 
 

@@ -1,18 +1,13 @@
-import ssl
-
-import certifi
 import requests
-from bs4 import BeautifulSoup
-from requests.adapters import HTTPAdapter
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+from uk_bin_collection.uk_bin_collection.intermediate_certificate import (
+    IntermediateCertificateAdapter,
+)
 
-# Havering's API server sends its own certificate but not the intermediate that signed it
-# (Sectigo Public Server Authentication CA DV R36, valid to March 2036), so Python cannot
-# build the chain: browsers cope by downloading the intermediate, `requests` does not. Trust
-# that one intermediate alongside the normal certifi roots. Verification stays on. It is
-# embedded as text because the repo's .gitignore would drop a .pem data file from the package.
+# Havering's API server does not send the intermediate that signed its certificate:
+# Sectigo Public Server Authentication CA DV R36, valid to March 2036.
 SECTIGO_DV_R36_INTERMEDIATE = """-----BEGIN CERTIFICATE-----
 MIIGTDCCBDSgAwIBAgIQOXpmzCdWNi4NqofKbqvjsTANBgkqhkiG9w0BAQwFADBf
 MQswCQYDVQQGEwJHQjEYMBYGA1UEChMPU2VjdGlnbyBMaW1pdGVkMTYwNAYDVQQD
@@ -53,19 +48,12 @@ JEltkYnTAH41QJ6SAWO66GrrUESwN/cgZzL4JLEqz1Y=
 REQUEST_TIMEOUT = 30
 
 
-class _IntermediateAdapter(HTTPAdapter):
-    """Verifies against certifi plus the one intermediate the server forgets to send."""
-
-    def init_poolmanager(self, *args, **kwargs):
-        context = ssl.create_default_context(cafile=certifi.where())
-        context.load_verify_locations(cadata=SECTIGO_DV_R36_INTERMEDIATE)
-        kwargs["ssl_context"] = context
-        return super().init_poolmanager(*args, **kwargs)
-
-
 def havering_session() -> requests.Session:
     session = requests.Session()
-    session.mount("https://api-prd.havering.gov.uk", _IntermediateAdapter())
+    session.mount(
+        "https://api-prd.havering.gov.uk",
+        IntermediateCertificateAdapter(SECTIGO_DV_R36_INTERMEDIATE),
+    )
     return session
 
 
