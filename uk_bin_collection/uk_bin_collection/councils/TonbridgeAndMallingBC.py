@@ -65,7 +65,6 @@ class CouncilClass(AbstractGetBinDataClass):
         soup.prettify()
 
         data = {"bins": []}
-        last_date = datetime.now()
 
         # Find the table on the page and get data from each row (we don't care about the headings)
         table = soup.find(
@@ -77,18 +76,10 @@ class CouncilClass(AbstractGetBinDataClass):
 
             # For each collection type in the list, parse the time
             for item in collection_types:
-                curr_bin_date = datetime.strptime(bin_date, "%a %d %B")
-
-                # The calendar doesn't include the year, so using this to try to mitigate year change (note: it's
-                # currently January, so no idea if it will work until the end of the year lol)
-                if last_date.date().isocalendar()[1] < 52:
-                    curr_bin_date = datetime(
-                        last_date.year, curr_bin_date.month, curr_bin_date.day
-                    )
-                else:
-                    curr_bin_date = datetime(
-                        last_date.year + 1, curr_bin_date.month, curr_bin_date.day
-                    )
+                # Parse with a leap year so 29 February does not fail before year resolution.
+                curr_bin_date = get_nearest_occurrence_from_day_month(
+                    datetime.strptime(f"2000 {bin_date}", "%Y %a %d %B")
+                )
 
                 # Add each collection to the dictionary
                 dict_data = {
@@ -96,6 +87,5 @@ class CouncilClass(AbstractGetBinDataClass):
                     "collectionDate": curr_bin_date.strftime(date_format),
                 }
                 data["bins"].append(dict_data)
-                last_date = curr_bin_date
 
         return data
