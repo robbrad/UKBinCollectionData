@@ -50,16 +50,18 @@ def test_the_uprn_alone_is_sent_padded_with_the_session_token():
     }
 
 
-def test_a_hung_or_failed_lookup_is_retried_within_home_assistants_minute():
+def test_only_the_lookup_is_retried_and_all_tries_fit_in_home_assistants_minute():
     _, session = run(collections_page(("Black recycling box", "Monday 4 January")))
 
     url, adapter = session.mount.call_args.args
     retries = adapter.max_retries
     assert module.FINDER_URL.startswith(url)
     assert retries.is_retry("POST", 500)
+    assert not retries.is_retry("GET", 500)
     timeout = session.post.call_args.kwargs["timeout"]
     assert timeout == session.get.call_args.kwargs["timeout"]
-    assert timeout * (retries.total + 1) < 60
+    start_page, lookups = 1, 1 + retries.total
+    assert timeout * (start_page + lookups) < 60
 
 
 def test_dates_get_the_right_year_and_are_sorted():

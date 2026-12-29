@@ -7,14 +7,15 @@ from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 FINDER_URL = "https://waste.bristol.gov.uk/collection-day-finder"
-# The finder answers in about a second, or hangs for up to 45 seconds and sometimes then
-# fails (about one request in six, for any address). Asking again works, so give up early
-# and retry. The four tries fit in the 60 seconds Home Assistant allows a scraper.
-REQUEST_TIMEOUT = 12
+# The lookup answers in about a second, or hangs for up to 45 seconds and sometimes then
+# fails (about one in six, for any address). Asking again works, so give up early and
+# retry. The start page is not retried, which keeps the longest run, one page and four
+# lookups, inside the 60 seconds Home Assistant allows a scraper.
+REQUEST_TIMEOUT = 10
 RETRIES = Retry(
     total=3,
     status_forcelist=[500, 502, 503, 504],
-    allowed_methods=["GET", "POST"],  # the POST only looks an address up
+    allowed_methods=["POST"],  # it only looks an address up, so repeating it is safe
     raise_on_status=False,
 )
 HEADERS = {
