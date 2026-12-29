@@ -840,7 +840,7 @@
         "LAD24CD": "E07000097",
         "skip_get_url": true,
         "uprn": "10023088183",
-        "url": "https://east-herts.co.uk/api/services/",
+        "url": "https://www.eastherts.gov.uk",
         "wiki_name": "East Herts Council",
         "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
