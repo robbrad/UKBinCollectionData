@@ -357,7 +357,7 @@
         "LAD24CD": "E06000023",
         "skip_get_url": true,
         "uprn": "116638",
-        "url": "https://bristolcouncil.powerappsportals.com/completedynamicformunauth/?servicetypeid=7dce896c-b3ba-ea11-a812-000d3a7f1cdc",
+        "url": "https://waste.bristol.gov.uk/collection-day-finder",
         "wiki_name": "City of Bristol",
         "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
     },
@@ -367,9 +367,8 @@
         "postcode": "NR10 3FD",
         "skip_get_url": true,
         "url": "https://area.southnorfolkandbroadland.gov.uk/FindAddress",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Broadland",
-        "wiki_note": "Use house number and postcode. Requires Selenium."
+        "wiki_note": "Use house number and postcode. If the number isn't enough to find your address, enter the full address as the council's site shows it."
     },
     "BromleyBoroughCouncil": {
         "LAD24CD": "E09000006",
@@ -973,9 +972,8 @@
         "skip_get_url": true,
         "uprn": "100061349083",
         "url": "https://www.epsom-ewell.gov.uk",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Epsom and Ewell",
-        "wiki_note": "Use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find your UPRN. Requires Selenium."
+        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find your UPRN."
     },
     "ErewashBoroughCouncil": {
         "LAD24CD": "E07000036",
@@ -2669,8 +2667,7 @@
         "house_number": "2",
         "postcode": "SO51 0BY",
         "skip_get_url": true,
-        "url": "https://testvalley.gov.uk/wasteandrecycling/when-are-my-bins-collected/when-are-my-bins-collected",
-        "web_driver": "http://selenium:4444",
+        "url": "https://my.testvalley.gov.uk/icollectionday/collection-day/?uuid=13353F039C4B1454827EE05536414091A8C058F4",
         "wiki_name": "Test Valley",
         "wiki_note": "Provide your house number and postcode"
     },
@@ -2734,8 +2731,8 @@
         "postcode": "NP4 5AA",
         "skip_get_url": true,
         "url": "https://www.torfaen.gov.uk",
-        "web_driver": "http://selenium:4444",
-        "wiki_name": "Torfaen"
+        "wiki_name": "Torfaen",
+        "wiki_note": "Provide your house number and postcode"
     },
     "TorridgeDistrictCouncil": {
         "LAD24CD": "E07000046",

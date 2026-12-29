@@ -1,8 +1,37 @@
 from bs4 import BeautifulSoup
-from lxml import etree
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+REQUEST_TIMEOUT = 30
+# Each bin's name, and the fields that hold its date and a note such as "Christmas and New
+# Year"
+BINS = [
+    (
+        "Green general waste bin",
+        "RefuseCollectionBinDate",
+        "RefuseBinExceptionMessage",
+    ),
+    ("Blue recycling bin", "RecyclingCollectionDate", "RecyclingExceptionMessage"),
+    (
+        "Brown garden waste bin",
+        "GardenWasteCollectionDate",
+        "GardenWasteExceptionMessage",
+    ),
+    ("Black food waste bin", "FoodWasteCollectionDate", "FoodWasteExceptionMessage"),
+]
+
+
+def read_collections(listed: dict) -> list[tuple[str, datetime]]:
+    """The bins that have a date in the council's next or previous collection."""
+    collections = []
+    for name, date_field, note_field in BINS:
+        if listed.get(date_field) is None:
+            continue
+        note = listed.get(note_field)
+        bin_date = datetime.strptime(listed[date_field], "%Y-%m-%dT%H:%M:%S")
+        collections.append((f"{name} ({note})" if note else name, bin_date))
+    return collections
 
 
 # import the wonderful Beautiful Soup and the URL grabber
@@ -30,6 +59,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "https://www.rushmoor.gov.uk/Umbraco/Api/BinLookUpWorkAround/Get?",
             params=params,
             headers=headers,
+            timeout=REQUEST_TIMEOUT,
         )
 
         # The API now returns raw JSON instead of HTML-wrapped JSON.
@@ -44,51 +74,14 @@ class CouncilClass(AbstractGetBinDataClass):
             json_result = json.loads(result)
 
         data = {"bins": []}
-        collections = []
+        collections = read_collections(json_result["NextCollection"])
 
-        json_data = json_result["NextCollection"]
-
-        # Get general waste data
-        if json_data.get("RefuseCollectionBinDate") is not None:
-            bin_type = "Green general waste bin"
-            if json_data.get("RefuseBinExceptionMessage") != "":
-                bin_type += f" ({json_data.get('RefuseBinExceptionMessage')})".rstrip()
-            bin_date = datetime.strptime(
-                json_data.get("RefuseCollectionBinDate"), "%Y-%m-%dT%H:%M:%S"
-            )
-            collections.append((bin_type, bin_date))
-
-        # Get recycling waste data
-        if json_data.get("RecyclingCollectionDate") is not None:
-            bin_type = "Blue recycling bin"
-            if json_data.get("RecyclingExceptionMessage") != "":
-                bin_type += f" ({json_data.get('RecyclingExceptionMessage')})".rstrip()
-            bin_date = datetime.strptime(
-                json_data.get("RecyclingCollectionDate"), "%Y-%m-%dT%H:%M:%S"
-            )
-            collections.append((bin_type, bin_date))
-
-        # Get garden waste data
-        if json_data.get("GardenWasteCollectionDate") is not None:
-            bin_type = "Brown garden waste bin"
-            if json_data.get("GardenWasteExceptionMessage") != "":
-                bin_type += (
-                    f" ({json_data.get('GardenWasteExceptionMessage')})".rstrip()
-                )
-            bin_date = datetime.strptime(
-                json_data.get("GardenWasteCollectionDate"), "%Y-%m-%dT%H:%M:%S"
-            )
-            collections.append((bin_type, bin_date))
-
-        # Get food waste data
-        if json_data.get("FoodWasteCollectionDate") is not None:
-            bin_type = "Black food waste bin"
-            if json_data.get("FoodWasteExceptionMessage") != "":
-                bin_type += f" ({json_data.get('FoodWasteExceptionMessage')})".rstrip()
-            bin_date = datetime.strptime(
-                json_data.get("FoodWasteCollectionDate"), "%Y-%m-%dT%H:%M:%S"
-            )
-            collections.append((bin_type, bin_date))
+        # A collection moved to a later day by a holiday is listed as the previous one from
+        # its usual day on, before it has happened. The same one can be listed as both.
+        today = datetime.now().date()
+        for collection in read_collections(json_result.get("PreviousCollection") or {}):
+            if collection[1].date() >= today and collection not in collections:
+                collections.append(collection)
 
         # If there's no collections, raise an error
         if len(collections) < 1:

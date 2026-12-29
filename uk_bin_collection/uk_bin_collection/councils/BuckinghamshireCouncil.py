@@ -1,21 +1,16 @@
-import json
 import secrets
 from datetime import datetime
 from typing import Any
 
 import requests
 from bs4 import BeautifulSoup
-from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives import padding
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from uk_bin_collection.uk_bin_collection.common import check_uprn, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
-
-# AES-256-CBC key and IV, rotated by iTouchVision in Dec 2026 (the old pair
-# F57E7648... now yields undecryptable replies). Taken from the live app bundle.
-key_hex = "4D40685668637B6E4D48472D44705223392F6F7C6D29407D4774577C435E5456"
-iv_hex = "2C4E287B6E2B7571223B4D385D797E44"
+from uk_bin_collection.uk_bin_collection.itouchvision import (
+    decrypt_response,
+    encrypt_payload,
+)
 
 BASE_URL = "https://itouchvision.app/portal/itouchvision/gdsv5"
 
@@ -69,38 +64,13 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def encode_body(self, payload: dict) -> str:
-        data_bytes = json.dumps(payload).encode("utf-8")
-
-        padder = padding.PKCS7(128).padder()
-        padded_data = padder.update(data_bytes) + padder.finalize()
-
-        cipher = Cipher(
-            algorithms.AES(bytes.fromhex(key_hex)),
-            modes.CBC(bytes.fromhex(iv_hex)),
-            backend=default_backend(),
-        )
-        encryptor = cipher.encryptor()
-        return (encryptor.update(padded_data) + encryptor.finalize()).hex()
+        return encrypt_payload(payload)
 
     def decode_response(self, hex_input: str) -> Any:
         stripped = hex_input.strip()
         if not stripped or not all(c in "0123456789ABCDEFabcdef" for c in stripped):
             raise ValueError(f"Expected a hex-encoded response, got: {hex_input[:200]}")
-
-        cipher = Cipher(
-            algorithms.AES(bytes.fromhex(key_hex)),
-            modes.CBC(bytes.fromhex(iv_hex)),
-            backend=default_backend(),
-        )
-        decryptor = cipher.decryptor()
-        decrypted_padded = (
-            decryptor.update(bytes.fromhex(stripped)) + decryptor.finalize()
-        )
-
-        unpadder = padding.PKCS7(128).unpadder()
-        plaintext_bytes = unpadder.update(decrypted_padded) + unpadder.finalize()
-
-        return json.loads(plaintext_bytes.decode("utf-8"))
+        return decrypt_response(stripped)
 
     def _fetch_token(self, session) -> str:
         """Mint a bearer for the plugin/* calls, as the council's own SPA does."""

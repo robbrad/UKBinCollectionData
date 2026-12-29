@@ -1,145 +1,115 @@
-import ast
-
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+FINDER_URL = "https://waste.bristol.gov.uk/collection-day-finder"
+# The lookup answers in about a second, or hangs for up to 45 seconds and sometimes then
+# fails (about one in six, for any address). Asking again works, so give up early and
+# retry. The start page is not retried, which keeps the longest run, one page and four
+# lookups, inside the 60 seconds Home Assistant allows a scraper.
+REQUEST_TIMEOUT = 10
+RETRIES = Retry(
+    total=3,
+    status_forcelist=[500, 502, 503, 504],
+    allowed_methods=["POST"],  # it only looks an address up, so repeating it is safe
+    raise_on_status=False,
+)
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
+}
 
-# import the wonderful Beautiful Soup and the URL grabber
+# The finder that replaced the council's old service in December 2026 describes the same
+# bins in new words. The old names are kept, because Home Assistant sensors are named after
+# them. Bins whose size the finder shows are "<size>L <name>", as they were before.
+NAMES_WITHOUT_A_SIZE = {
+    "Black recycling box": "45L Black Recycling Box",
+    "Green recycling box": "55L Green Recycling Box",
+    "Blue recycling bag": "90L Blue Bag",
+    "Red recycling bag": "90L Red Bag",
+    "Brown food waste bin": "23L Food Waste Bin",
+    "Green garden waste bin": "240L Garden Waste Bin",
+}
+NAMES_WITH_A_SIZE = {
+    "Black wheelie bin": "General Waste",
+    "General waste bin": "General Waste",
+    "Food waste bin": "Food Waste Bin",
+    "Cardboard recycling bin": "Recycling Card",
+    "Mixed glass recycling bin": "Recycling Mixed Glass",
+    "Paper recycling bin": "Recycling Paper",
+    "Cans, foil and plastic recycling bin": "Recycling Plastic/Cans",
+}
+# Shown for garden waste during its winter break
+NO_DATE = "Not available"
+
+
+def bin_name(finder_name: str) -> str:
+    """The name the old service used, or the finder's own if the bin is not a known one."""
+    sized = re.fullmatch(r"(.+?) \((\d+) litres\)", finder_name)
+    if sized and sized[1] in NAMES_WITH_A_SIZE:
+        return f"{sized[2]}L {NAMES_WITH_A_SIZE[sized[1]]}"
+    return NAMES_WITHOUT_A_SIZE.get(finder_name, finder_name)
+
+
+def collection_date(text: str) -> str:
+    """Reads "Monday 4 January", which the finder shows without a year."""
+    # Parsed in a leap year so that 29 February is accepted
+    day = datetime.strptime(f"{text} 2000", "%A %d %B %Y")
+    return get_nearest_occurrence_from_day_month(day).strftime(date_format)
+
+
 class CouncilClass(AbstractGetBinDataClass):
-    """
-    Concrete classes have to implement all abstract operations of the
-    base class. They can also override some operations with a default
-    implementation.
-    """
-
     def parse_data(self, page: str, **kwargs) -> dict:
-        user_uprn = kwargs.get("uprn")
-        check_uprn(user_uprn)
+        uprn = kwargs.get("uprn")
+        check_uprn(uprn)
 
-        requests.packages.urllib3.disable_warnings()
-        s = requests.Session()
+        session = requests.Session()
+        session.headers.update(HEADERS)
+        session.mount(FINDER_URL, HTTPAdapter(max_retries=RETRIES))
 
-        service_type_headers = {
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,"
-            "image/webp,image/apng,*/*;q=0.8",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Cache-Control": "max-age=0",
-            "Connection": "keep-alive",
-            "Referer": "https://www.bristol.gov.uk/",
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "cross-site",
-            "Sec-Fetch-User": "?1",
-            "Sec-GPC": "1",
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, "
-            "like Gecko) Chrome/134.0.0.0 Safari/537.36",
-        }
-        service_type_params = {
-            "servicetypeid": "7dce896c-b3ba-ea11-a812-000d3a7f1cdc",
-        }
-        response = s.get(
-            "https://bristolcouncil.powerappsportals.com/completedynamicformunauth/",
-            params=service_type_params,
-            headers=service_type_headers,
+        response = session.get(FINDER_URL, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
+        token = BeautifulSoup(response.text, "html.parser").find(
+            "input", attrs={"name": "_csrf"}
         )
+        if token is None:
+            raise ValueError("Bristol's collection day finder has changed: no token")
 
-        llpg_headers = {
-            "Accept": "*/*",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Connection": "keep-alive",
-            "Ocp-Apim-Subscription-Key": "47ffd667d69c4a858f92fc38dc24b150",
-            "Ocp-Apim-Trace": "true",
-            "Origin": "https://bristolcouncil.powerappsportals.com",
-            "Referer": "https://bristolcouncil.powerappsportals.com/",
-            "Sec-Fetch-Dest": "empty",
-            "Sec-Fetch-Mode": "cors",
-            "Sec-Fetch-Site": "cross-site",
-            "Sec-GPC": "1",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, "
-            "like Gecko) Chrome/134.0.0.0 Safari/537.36",
-        }
-        llpg_uprn = "UPRN" + user_uprn
-        llpg_json_data = {
-            "Uprn": llpg_uprn,
-        }
-        response = s.post(
-            "https://bcprdapidyna002.azure-api.net/bcprdfundyna001-llpg/DetailedLLPG",
-            headers=llpg_headers,
-            json=llpg_json_data,
+        response = session.post(
+            f"{FINDER_URL}/your-collections",
+            data={
+                "_csrf": token["value"],
+                "gazId": f"UPRN{str(uprn).strip().zfill(12)}",
+                # Has to be sent, but the finder goes by the UPRN alone
+                "postcode": "",
+            },
+            timeout=REQUEST_TIMEOUT,
         )
+        response.raise_for_status()
 
-        headers = {
-            "Accept": "*/*",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Connection": "keep-alive",
-            # Already added when you pass json=
-            # 'Content-Type': 'application/json',
-            "Ocp-Apim-Subscription-Key": "47ffd667d69c4a858f92fc38dc24b150",
-            "Ocp-Apim-Trace": "true",
-            "Origin": "https://bristolcouncil.powerappsportals.com",
-            "Referer": "https://bristolcouncil.powerappsportals.com/",
-            "Sec-Fetch-Dest": "empty",
-            "Sec-Fetch-Mode": "cors",
-            "Sec-Fetch-Site": "cross-site",
-            "Sec-GPC": "1",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
-        }
-        json_data = {
-            "uprn": user_uprn,
-        }
-        response = s.post(
-            "https://bcprdapidyna002.azure-api.net/bcprdfundyna001-alloy/NextCollectionDates",
-            headers=headers,
-            json=json_data,
-        )
+        soup = BeautifulSoup(response.text, "html.parser")
+        # Without collections to show, the finder goes back to its first step or to a
+        # "can't find that page" page, both with a 200 status
+        if soup.find(id="yourSelectedAddressCopy") is None:
+            raise ValueError(
+                f"Bristol's collection day finder has no collections for UPRN {uprn}"
+            )
 
-        # Make a BS4 object
-        soup = BeautifulSoup(response.text, features="html.parser")
-        soup.prettify()
-
-        # Soup returns API response rather than HTML, so parse those strings
-        string_data = soup.text.split("data")[1]
-        collection_data = string_data.split("]}")
-
-        # Remove the spare ] and , characters at the of each list element
-        fixed_data = [i[1:] for i in collection_data]
-
-        # Remove the last list element since it's garbage (funny since this is a bin project)
-        fixed_data.pop()
-        collection_data.clear()
-
-        # Make some more changes:
-        idx = 0
-        for i in fixed_data:
-            if idx == 0:
-                # Remove two extra characters if it's the first element
-                i = i[2:]
-            # Append some characters to the end of each line to make to dict
-            i = i + "]}"
-            idx += 1
-            # Reuse the collection_data list to make a list of dictionaries - one for each bin
-            collection_data.append(ast.literal_eval(i))
-
-        collections = []
-        for bin in collection_data:
-            if not bin["collection"]:
-                continue  # Skip if there are no collection dates
-
-            bin_type = bin["containerName"]
-            next_collection = datetime.strptime(
-                bin["collection"][0]["nextCollectionDate"], "%Y-%m-%dT%H:%M:%S"
-            ).strftime(date_format)
-
-            collections.append((bin_type, next_collection))
-
-        ordered_data = sorted(collections, key=lambda x: x[1])
-        data = {"bins": []}
-        for item in ordered_data:
-            dict_data = {"type": item[0], "collectionDate": item[1]}
-            data["bins"].append(dict_data)
-
-        return data
+        bins = []
+        for container in soup.select("#containers > div"):
+            name = container.select_one("[id$=ContainerName]")
+            next_date = container.select_one("[id$=NextCollectionDate]")
+            if name is None or next_date is None or next_date.text.strip() == NO_DATE:
+                continue
+            bins.append(
+                {
+                    "type": bin_name(name.get_text(" ", strip=True)),
+                    "collectionDate": collection_date(next_date.text.strip()),
+                }
+            )
+        bins.sort(key=lambda b: datetime.strptime(b["collectionDate"], date_format))
+        return {"bins": bins}

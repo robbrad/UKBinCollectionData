@@ -4,13 +4,11 @@ from unittest.mock import patch
 
 import pytest
 
-from uk_bin_collection.uk_bin_collection.councils import (
-    HyndburnBoroughCouncil as module,
-)
-from uk_bin_collection.uk_bin_collection.councils.HyndburnBoroughCouncil import (
-    CouncilClass,
-    _decrypt,
-    _encrypt,
+from uk_bin_collection.uk_bin_collection import itouchvision
+from uk_bin_collection.uk_bin_collection.councils import HyndburnBoroughCouncil
+from uk_bin_collection.uk_bin_collection.itouchvision import (
+    APP_API_URL,
+    ITouchVisionClient,
 )
 
 CLIENT = {"P_IS_VALID": 1, "P_CLIENT_ID": 7, "P_COUNCIL_ID": 9}
@@ -35,7 +33,7 @@ COLLECTIONS = {
 def run(**kwargs):
     calls = []
 
-    def fake_call(self, session, path, payload):
+    def fake_call(self, path, payload):
         calls.append((path, payload))
         return {
             "gdsv5/util/igetclientdetails": CLIENT,
@@ -43,22 +41,15 @@ def run(**kwargs):
             "kmbd/collectionDay": COLLECTIONS,
         }[path]
 
-    with patch.object(CouncilClass, "_call", fake_call), patch.object(
-        module, "check_postcode"
+    with patch.object(ITouchVisionClient, "_call", fake_call), patch.object(
+        itouchvision, "check_postcode"
     ):
-        result = CouncilClass().parse_data("", **kwargs)
+        result = HyndburnBoroughCouncil.CouncilClass().parse_data("", **kwargs)
     return result, calls
 
 
 def uprn_requested(calls):
     return next(p["P_UPRN"] for path, p in calls if path == "kmbd/collectionDay")
-
-
-def test_the_rotated_key_round_trips():
-    payload = {"P_UPRN": "1"}
-
-    assert _decrypt(_encrypt(payload)) == payload
-    assert module.KEY_HEX.startswith("4D406856")
 
 
 def test_a_house_number_picks_only_that_property():
@@ -87,3 +78,8 @@ def test_a_given_uprn_skips_the_address_lookup():
         "gdsv5/util/igetclientdetails",
         "kmbd/collectionDay",
     ]
+
+
+def test_hyndburn_uses_the_itouchvision_app_api():
+    assert HyndburnBoroughCouncil.APP_API_URL == APP_API_URL
+    assert HyndburnBoroughCouncil.HYNDBURN_UUID
