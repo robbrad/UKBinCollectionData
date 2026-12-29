@@ -74,6 +74,8 @@ def _freeze_common_now(monkeypatch, frozen: real_datetime) -> None:
 
 
 def _parse_html(monkeypatch, html: str) -> dict:
+    # It looks the postcode up online
+    monkeypatch.setattr(tmbc_module, "check_postcode", lambda _postcode: True)
     monkeypatch.setattr(
         tmbc_module.requests,
         "post",
