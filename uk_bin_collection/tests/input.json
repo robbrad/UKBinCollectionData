@@ -357,7 +357,7 @@
         "LAD24CD": "E06000023",
         "skip_get_url": true,
         "uprn": "116638",
-        "url": "https://bristolcouncil.powerappsportals.com/completedynamicformunauth/?servicetypeid=7dce896c-b3ba-ea11-a812-000d3a7f1cdc",
+        "url": "https://waste.bristol.gov.uk/collection-day-finder",
         "wiki_name": "City of Bristol",
         "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
     },
