@@ -62,10 +62,13 @@ class CouncilClass(AbstractGetBinDataClass):
         soup.prettify()
 
         data = {"bins": []}
-        for bin_type in ["RefuseBin", "RecycleBin", "GardenBin"]:
+        for bin_type in ["RefuseBin", "RecycleBin", "GardenBin", "Food"]:
             bin_el = soup.find("b", string=bin_type)
             if bin_el:
                 bin_info = bin_el.next_sibling.split(": ")[1]
+                # A moved collection has a note after its date, sometimes twice:
+                # "Sat 2 Jan(Adjusted for Christmas)  then every alternate  Thu"
+                bin_info = " ".join(re.sub(r"\([^)]*\)", " ", bin_info).split())
                 collection_date = ""
                 results = re.search("([A-Za-z]+ \\d\\d? [A-Za-z]+) then", bin_info)
                 if results:
