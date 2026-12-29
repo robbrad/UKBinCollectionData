@@ -64,6 +64,21 @@ def check_paon(paon: str):
     return True
 
 
+def matching_addresses(options, wanted: str, label=lambda option: option) -> list:
+    """The different options whose address starts with `wanted`; see select_unique_address."""
+
+    def text(option) -> str:
+        return re.sub(r"\s*,\s*|\s+", " ", str(label(option))).strip()
+
+    wanted_text = re.sub(r"\s*,\s*|\s+", " ", str(wanted or "")).strip()
+    pattern = re.compile(rf"{re.escape(wanted_text)}(?!\w)", re.IGNORECASE)
+    matches = []
+    for option in options:
+        if option not in matches and pattern.match(text(option)):
+            matches.append(option)
+    return matches
+
+
 def select_unique_address(options, wanted: str, label=lambda option: option):
     """
     Pick the one address a user asked for from a council's list, or raise.
@@ -82,17 +97,11 @@ def select_unique_address(options, wanted: str, label=lambda option: option):
     if not wanted_text:
         raise ValueError("A house number or name is needed to choose an address.")
 
-    def text(option) -> str:
-        return re.sub(r"\s*,\s*|\s+", " ", str(label(option))).strip()
-
-    pattern = re.compile(
-        rf"{re.escape(re.sub(r'\s*,\s*', ' ', wanted_text))}(?!\w)", re.IGNORECASE
-    )
     unique = []
     for option in options:
         if option not in unique:
             unique.append(option)
-    matches = [option for option in unique if pattern.match(text(option))]
+    matches = matching_addresses(unique, wanted_text, label)
     if len(matches) == 1:
         return matches[0]
     if matches:

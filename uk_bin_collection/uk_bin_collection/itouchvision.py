@@ -31,6 +31,7 @@ from uk_bin_collection.uk_bin_collection.common import (
     check_postcode,
     check_uprn,
     date_format,
+    matching_addresses,
     select_unique_address,
 )
 
@@ -71,6 +72,30 @@ def decrypt_response(hex_text: str) -> Any:
     unpadder = padding.PKCS7(128).unpadder()
     plaintext = unpadder.update(padded) + unpadder.finalize()
     return json.loads(plaintext.decode("utf-8"))
+
+
+def select_address(addresses: list[dict], paon: str) -> dict:
+    """
+    Pick the one address that starts with ``paon``, or raise.
+
+    If none does, look behind the names in front of the number, so that "6" finds
+    "Beggars Roost, 6 Weyhill Road".
+    """
+
+    def full_address(address: dict) -> str:
+        return address["FULL_ADDRESS"]
+
+    def without_name(address: dict) -> str:
+        numbered = re.search(r",\s*(\d.*)", full_address(address))
+        return numbered[1] if numbered else full_address(address)
+
+    matches = matching_addresses(addresses, paon, full_address) or matching_addresses(
+        addresses, paon, without_name
+    )
+    if len(matches) == 1:
+        return matches[0]
+    # Raises, listing the full addresses to choose from
+    return select_unique_address(matches or addresses, paon, label=full_address)
 
 
 class ITouchVisionClient:
@@ -169,11 +194,7 @@ class ITouchVisionClient:
             raise ValueError(f"No addresses found for postcode {postcode}")
 
         if paon:
-            return str(
-                select_unique_address(
-                    addresses, paon, label=lambda address: address["FULL_ADDRESS"]
-                )["UPRN"]
-            )
+            return str(select_address(addresses, str(paon))["UPRN"])
 
         if len(addresses) == 1:
             return str(addresses[0]["UPRN"])

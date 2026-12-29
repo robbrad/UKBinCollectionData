@@ -283,3 +283,48 @@ def test_non_hex_response_is_reported_clearly():
 
     with pytest.raises(ValueError, match="Unexpected response"):
         client._call("kmbd/address", {})
+
+
+NAMED_ADDRESSES = [
+    {"FULL_ADDRESS": "2A, Weyhill Road, Andover, SP10 3AA", "UPRN": "2"},
+    {"FULL_ADDRESS": "Beggars Roost, 6 Weyhill Road, Andover, SP10 3AA", "UPRN": "6"},
+    {"FULL_ADDRESS": "Post Box, 8 Weyhill Road, Andover, SP10 3AA", "UPRN": "81"},
+    {"FULL_ADDRESS": "Dentist, 8 Weyhill Road, Andover, SP10 3AA", "UPRN": "82"},
+    {"FULL_ADDRESS": "9 Weyhill Road, Andover, SP10 3AA", "UPRN": "9"},
+    {"FULL_ADDRESS": "Annexe, 9 Weyhill Road, Andover, SP10 3AA", "UPRN": "91"},
+]
+
+
+def resolve(paon):
+    with patch.object(ITouchVisionClient, "addresses", return_value=NAMED_ADDRESSES):
+        return ITouchVisionClient("uuid").resolve_uprn(postcode="SP10 3AA", paon=paon)
+
+
+@pytest.mark.parametrize(
+    "paon, uprn",
+    [
+        ("6", "6"),  # the house has a name in front of its number
+        ("Beggars Roost", "6"),
+        ("6 Weyhill Road", "6"),
+        ("9", "9"),  # an address that starts with the number comes first
+        ("Annexe, 9", "91"),
+    ],
+)
+def test_a_number_behind_a_house_name_is_found(paon, uprn):
+    assert resolve(paon) == uprn
+
+
+def test_a_number_behind_several_names_is_not_guessed():
+    with pytest.raises(ValueError) as error:
+        resolve("8")
+
+    message = str(error.value)
+    assert "Post Box, 8 Weyhill Road" in message
+    assert "Dentist, 8 Weyhill Road" in message
+    assert "Beggars Roost" not in message
+
+
+@pytest.mark.parametrize("paon", ["2", "SP10 3A", "10"])
+def test_part_of_a_number_or_postcode_is_not_a_match(paon):
+    with pytest.raises(ValueError, match="No address"):
+        resolve(paon)
