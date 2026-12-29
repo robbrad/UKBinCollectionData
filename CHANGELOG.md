@@ -1,4 +1,26 @@
 =======
+## 0.177.0 (2026-12-29)
+
+### Feat
+
+- consolidate iTouchVision councils on a shared HTTP client
+
+### Fix
+
+- find a house number behind a name in iTouchVision addresses
+- keep Rushmoor collections that a holiday has delayed
+- keep Bristol's retries inside Home Assistant's minute
+- replace the dead link to the council list in the issue form
+- trust the certificate Flintshire's server forgets to send
+- read Broadland without Selenium
+- read Bristol's new collection day finder
+- read South Norfolk dates moved for Christmas, and add food waste
+- **TonbridgeAndMallingBC**: determine collection year independently per row
+
+### Refactor
+
+- share the missing-intermediate-certificate adapter
+
 ## 0.176.0 (2026-12-28)
 
 ### Feat
