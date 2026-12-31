@@ -1359,11 +1359,12 @@
         "wiki_note": "Pass the UPRN, or your postcode and house number. You can find the UPRN using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "InverclydeCouncil": {
-        "house_number": "Cartsburn Street",
-        "postcode": "PA15 1UL",
+        "house_number": "1 Aileymill Gardens",
+        "postcode": "PA16 0QF",
         "skip_get_url": true,
         "url": "https://www.inverclyde.gov.uk",
-        "wiki_name": "Inverclyde"
+        "wiki_name": "Inverclyde",
+        "wiki_note": "Provide your postcode, and your house number and street in the house number field, for example `1 Aileymill Gardens`. You can check how the council writes your address on its [map](https://maps.inverclyde.gov.uk/noticeboard8/noticeboard.aspx)."
     },
     "IpswichBoroughCouncil": {
         "LAD24CD": "E07000202",
