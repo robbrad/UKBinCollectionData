@@ -1,4 +1,5 @@
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import requests
@@ -17,10 +18,14 @@ MAX_ADDRESSES = 500
 # How the council's map identifies its bin day layer
 LOCAL_KNOWLEDGE_ID = 3
 BIN_COLLECTIONS_OVERLAY = 20
-# A street has one schedule, or a few: this many addresses spread along it find out
-STREET_SAMPLE = 5
+# Every address that matches is looked up, about a second each, as one street can have
+# several schedules. With more than this the user is asked for a house number instead.
+MAX_MATCHES = 60
+WORKERS = 5
 # The map answers with the nearest property it knows, which may be someone else's
 MAX_DISTANCE_METRES = 30
+
+ASK_NUMBER = "Enter your house number and street, for example '1 Aileymill Gardens'."
 
 # The bins are only named by their pictures, e.g. img/refuse/blue.jpg
 BIN_PICTURE = re.compile(r"img/refuse/(\w+)\.", re.IGNORECASE)
@@ -139,10 +144,12 @@ class CouncilClass(AbstractGetBinDataClass):
         postcode = f"{compact[:-3]} {compact[-3:]}"
 
         addresses = find_addresses(postcode, str(paon))
-        step = max(1, len(addresses) // STREET_SAMPLE)
-        schedules = {
-            collections_at(address) for address in addresses[::step][:STREET_SAMPLE]
-        } - {()}
+        if len(addresses) > MAX_MATCHES:
+            raise ValueError(
+                f"'{paon}' matches {len(addresses)} addresses. {ASK_NUMBER}"
+            )
+        with ThreadPoolExecutor(WORKERS) as pool:
+            schedules = set(pool.map(collections_at, addresses)) - {()}
 
         if not schedules:
             raise ValueError(
@@ -150,8 +157,7 @@ class CouncilClass(AbstractGetBinDataClass):
             )
         if len(schedules) > 1:
             raise ValueError(
-                f"Addresses matching '{paon}' have different bin days. Enter your house "
-                "number and street, for example '1 Aileymill Gardens'."
+                f"Addresses matching '{paon}' have different bin days. {ASK_NUMBER}"
             )
 
         today = datetime.now().date()

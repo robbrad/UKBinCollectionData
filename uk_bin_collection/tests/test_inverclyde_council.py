@@ -93,6 +93,19 @@ def test_a_street_with_two_schedules_asks_for_the_house_number():
         parse(STREET, "PA16 0QF", "Mill Road")
 
 
+def test_one_address_in_a_long_street_with_another_schedule_is_noticed():
+    street = {f"{n} Mill Road\r\nPA16 0QF": RECYCLING_FIRST for n in range(1, 20)}
+    street["2 Mill Road\r\nPA16 0QF"] = RUBBISH_FIRST
+    with pytest.raises(ValueError, match="different bin days"):
+        parse(Council(street), "PA16 0QF", "Mill Road")
+
+
+def test_a_very_long_street_asks_for_the_house_number():
+    street = {f"{n} Mill Road\r\nPA16 0QF": RECYCLING_FIRST for n in range(1, 62)}
+    with pytest.raises(ValueError, match="matches 61 addresses.*house number"):
+        parse(Council(street), "PA16 0QF", "Mill Road")
+
+
 @pytest.mark.parametrize(
     "postcode, paon", [("PA16 0QF", "7"), ("PA14 5DZ", "Mill Road")]
 )
