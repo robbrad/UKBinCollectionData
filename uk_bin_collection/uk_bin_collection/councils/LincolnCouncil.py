@@ -1,120 +1,112 @@
 import time
+from datetime import datetime, timedelta
 
+from bs4 import BeautifulSoup
 
 from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
-from uk_bin_collection.uk_bin_collection.common import *
+from uk_bin_collection.uk_bin_collection.common import check_postcode, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+HOST = "contact.lincoln.gov.uk"
+FORM_URL = f"https://{HOST}/service/Bin_Calendar"
+ADDRESS_LOOKUP_ID = "69b7cf48e09e0"
+COLLECTIONS_LOOKUP_ID = "69372c3785443"
+LOOKAHEAD_DAYS = 42
+REQUEST_TIMEOUT = 30
+
+
+def parse_collections(entries: str) -> list[dict]:
+    """The bins in the form's table, where each name row is followed by a date row.
+
+    Names such as "Black (Refuse)" become "Black Bin".
+    """
+    bins = []
+    name = None
+    for row in BeautifulSoup(entries, "html.parser").find_all("tr"):
+        text = row.get_text(" ", strip=True)
+        if text.startswith("Collection On:"):
+            day = datetime.strptime(
+                text.removeprefix("Collection On:").strip(), "%A %d %B %Y"
+            )
+            bins.append({"type": name, "collectionDate": day.strftime(date_format)})
+        elif text:
+            name = f"{text.split(' (')[0]} Bin"
+    return bins
 
 
 class CouncilClass(AbstractGetBinDataClass):
-    """
-    Concrete classes have to implement all abstract operations of the
-    base class. They can also override some operations with a default
-    implementation.
-    """
-
     def parse_data(self, page: str, **kwargs) -> dict:
+        uprn = kwargs.get("uprn")
+        postcode = kwargs.get("postcode")
 
-        user_uprn = kwargs.get("uprn")
-        user_postcode = kwargs.get("postcode")
-        user_paon = kwargs.get("paon")
-        check_postcode(user_postcode)
-        bindata = {"bins": []}
+        session = AchieveFormsSession(FORM_URL)
+        response = session.get(
+            f"https://{HOST}/authapi/isauthenticated",
+            params={"uri": FORM_URL, "hostname": HOST, "withCredentials": "true"},
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+        sid = response.json()["auth-session"]
 
-        # Lincoln's AchieveForms API requires 12-digit zero-padded UPRNs
-        if user_uprn:
-            user_uprn = user_uprn.zfill(12)
-
-        SESSION_URL = "https://contact.lincoln.gov.uk/authapi/isauthenticated?uri=https://contact.lincoln.gov.uk/AchieveForms/?mode=fill&consentMessage=yes&form_uri=sandbox-publish://AF-Process-503f9daf-4db9-4dd8-876a-6f2029f11196/AF-Stage-a1c0af0f-fec1-4419-80c0-0dd4e1d965c9/definition.json&process=1&process_uri=sandbox-processes://AF-Process-503f9daf-4db9-4dd8-876a-6f2029f11196&process_id=AF-Process-503f9daf-4db9-4dd8-876a-6f2029f11196&hostname=contact.lincoln.gov.uk&withCredentials=true"
-
-        API_URL = "https://contact.lincoln.gov.uk/apibroker/runLookup"
-
-        data = {
-            "formValues": {
-                "Section 1": {
-                    "chooseaddress": {"value": user_uprn or ""},
-                    "postcode": {"value": user_postcode},
-                }
-            },
-        }
-
-        headers = {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "Mozilla/5.0",
-            "X-Requested-With": "XMLHttpRequest",
-            "Referer": "https://contact.lincoln.gov.uk/fillform/?iframe_id=fillform-frame-1&db_id=",
-        }
-        s = AchieveFormsSession()
-        r = s.get(SESSION_URL)
-        r.raise_for_status()
-        session_data = r.json()
-        sid = session_data["auth-session"]
-        params = {
-            "id": "62aafd258f72c",
-            "repeat_against": "",
-            "noRetry": "false",
-            "getOnlyTokens": "undefined",
-            "log_id": "",
-            "app_name": "AF-Renderer::Self",
-            "_": str(int(time.time() * 1000)),
-            "sid": sid,
-        }
-
-        r = s.post(API_URL, json=data, headers=headers, params=params)
-        r.raise_for_status()
-        data = r.json()
-        rows_data = data["integration"]["transformed"]["rows_data"]
-        if not isinstance(rows_data, dict):
-            raise ValueError("Invalid data returned from API")
-
-        # Resolve which UPRN to use
-        if user_uprn:
-            target_uprn = user_uprn
-        elif user_paon and len(rows_data) > 1:
-            target_uprn = self._match_by_paon(rows_data, user_paon)
-        else:
-            target_uprn = next(iter(rows_data))
-
-        BIN_TYPES = [
-            ("refusenextdate", "Black Bin", "refuse_freq"),
-            ("recyclenextdate", "Brown Bin", "recycle_freq"),
-            ("gardennextdate", "Green Bin", "garden_freq"),
-        ]
-        FREQ_DAYS = {"weekly": 7, "fortnightly": 14}
-        today = datetime.now().date()
-
-        for uprn, data in rows_data.items():
-            if uprn != target_uprn:
-                continue
-            for key, bin_type, freq in BIN_TYPES:
-                if not data[key]:
-                    continue
-                date = datetime.strptime(data[key], "%Y-%m-%d").date()
-                step = FREQ_DAYS.get(data[freq])
-                if step:
-                    # The council's "next date" field can lag behind reality
-                    # by weeks - roll it forward by the collection frequency
-                    # until it's genuinely upcoming, rather than trusting it
-                    # as always being the next one.
-                    while date < today:
-                        date += timedelta(days=step)
-                    occurrences = 3 if step == 14 else 5
-                    offsets = [step * n for n in range(occurrences)]
-                else:
-                    if date < today:
-                        continue
-                    offsets = [0]
-                for offset in offsets:
-                    dict_data = {
-                        "type": bin_type,
-                        "collectionDate": (date + timedelta(days=offset)).strftime(
-                            "%d/%m/%Y"
-                        ),
+        def run_lookup(lookup_id: str, values: dict) -> dict:
+            response = session.post(
+                f"https://{HOST}/apibroker/runLookup",
+                params={
+                    "id": lookup_id,
+                    "repeat_against": "",
+                    "noRetry": "false",
+                    "getOnlyTokens": "undefined",
+                    "log_id": "",
+                    "app_name": "AF-Renderer::Self",
+                    "_": str(int(time.time() * 1000)),
+                    "sid": sid,
+                },
+                json={
+                    "formValues": {
+                        "Section 1": {k: {"value": v} for k, v in values.items()}
                     }
-                    bindata["bins"].append(dict_data)
+                },
+                headers={"X-Requested-With": "XMLHttpRequest"},
+                timeout=REQUEST_TIMEOUT,
+            )
+            response.raise_for_status()
+            body = response.json()
+            transformed = body.get("integration", {}).get("transformed")
+            if not transformed:
+                raise ValueError(f"Lincoln lookup failed: {body.get('error')}")
+            # An empty result is a list, others a dict of rows
+            return dict(transformed["rows_data"] or {})
 
-        return bindata
+        if uprn:
+            # Setups made for the old form hold 12 digits
+            uprn = str(uprn).lstrip("0")
+        else:
+            check_postcode(postcode)
+            addresses = run_lookup(ADDRESS_LOOKUP_ID, {"street_search": postcode})
+            if not addresses:
+                raise ValueError(f"No addresses were found for {postcode}")
+            paon = kwargs.get("paon")
+            uprn = (
+                self._match_by_paon(addresses, paon) if paon else next(iter(addresses))
+            )
+
+        today = datetime.now()
+        rows = run_lookup(
+            COLLECTIONS_LOOKUP_ID,
+            {
+                "uprndisplay": uprn,
+                "fromdate": today.strftime("%Y-%m-%d"),
+                "todate": (today + timedelta(days=LOOKAHEAD_DAYS)).strftime("%Y-%m-%d"),
+            },
+        )
+        bins = [
+            bin_
+            for row in rows.values()
+            for bin_ in parse_collections(row.get("entries") or "")
+        ]
+        if not bins:
+            raise ValueError(f"Lincoln has no upcoming collections for UPRN {uprn}")
+        return {"bins": bins}
 
     @staticmethod
     def _match_by_paon(rows_data, paon):
