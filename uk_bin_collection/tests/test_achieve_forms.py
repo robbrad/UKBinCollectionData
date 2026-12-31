@@ -49,15 +49,29 @@ def test_lookup_carries_the_form_token():
     assert len(calls) == 5  # the token is fetched once
 
 
-def test_closed_forms_say_so():
+@pytest.mark.parametrize(
+    "notice",
+    [
+        "Online forms and payments unavailable",
+        "Sorry this site is down for maintenance, please try again later.",
+    ],
+)
+def test_closed_forms_say_so(notice):
     with pytest.raises(ValueError, match="closed at the moment"):
-        run("<h1>Online forms and payments unavailable</h1>")
+        run(f"<h1>{notice}</h1>")
 
 
 @pytest.mark.parametrize(
-    "council", ["EastCambridgeshireCouncil", "TorridgeDistrictCouncil"]
+    "council",
+    [
+        "CheshireWestAndChesterCouncil",
+        "EastCambridgeshireCouncil",
+        "IsleOfAngleseyCouncil",
+        "PlymouthCouncil",
+        "TorridgeDistrictCouncil",
+    ],
 )
-def test_councils_that_skip_isauthenticated_name_their_form_page(council):
+def test_councils_whose_session_call_has_no_form_page_name_it(council):
     """Without a form page no token is fetched and the lookup is refused."""
     module = importlib.import_module(
         f"uk_bin_collection.uk_bin_collection.councils.{council}"

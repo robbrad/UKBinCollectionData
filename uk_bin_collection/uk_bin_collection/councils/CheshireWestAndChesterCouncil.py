@@ -5,8 +5,15 @@ from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSessio
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+# The form page the council's website links to
+FORM_URL = (
+    "https://my.cheshirewestandchester.gov.uk/en/AchieveForms/?form_uri=sandbox-publish://"
+    "AF-Process-0187a2f6-15cb-413a-8a3f-b6d14d63da57/"
+    "AF-Stage-e18b38ff-be8a-45f4-ac14-f8821024f0c4/definition.json"
+    "&redirectlink=%2Fen&cancelRedirectLink=%2Fen&consentMessage=yes"
+)
 
-# import the wonderful Beautiful Soup and the URL grabber
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -31,7 +38,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "X-Requested-With": "XMLHttpRequest",
             "Referer": "https://mycouncil.milton-keynes.gov.uk/fillform/?iframe_id=fillform-frame-1&db_id=",
         }
-        s = AchieveFormsSession()
+        s = AchieveFormsSession(FORM_URL)
         r = s.get(SESSION_URL)
         r.raise_for_status()
         session_data = r.json()

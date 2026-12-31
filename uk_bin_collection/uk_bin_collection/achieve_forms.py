@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 
 LOAD_TICKET = re.compile(r'"lookupLoadTicket"\s*:\s*"([^"]+)"')
 FORM_URI = re.compile(r'"form_uri"\s*:\s*"([^"]+)"')
-CLOSED = re.compile(r"unavailable|essential[\w ]{0,20}maintenance", re.I)
+CLOSED = re.compile(r"unavailable|(?:essential|down for)[\w ]{0,20}maintenance", re.I)
 
 
 def visible_text(page: str) -> str:

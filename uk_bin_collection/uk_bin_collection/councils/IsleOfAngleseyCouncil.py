@@ -14,6 +14,11 @@ logger = logging.getLogger(__name__)
 BASE_URL = "https://myaccount.anglesey.gov.wales"
 SESSION_URL = f"{BASE_URL}/authapi/isauthenticated?uri=https%3A%2F%2Fmyaccount.anglesey.gov.wales&hostname=myaccount.anglesey.gov.wales&withCredentials=true"
 LOOKUP_URL = f"{BASE_URL}/apibroker/runLookup"
+FORM_URL = (
+    f"{BASE_URL}/en/AchieveForms/?form_uri=sandbox-publish://"
+    "AF-Process-89048f70-485c-478f-a54b-7a8efa220be4/"
+    "AF-Stage-fb0d5987-1701-43b3-ae64-7d53f15b0ad4/definition.json"
+)
 
 # Lookup IDs for different API endpoints
 ADDRESS_LOOKUP_ID = "61c43f6dabddb"  # Get addresses by postcode
@@ -32,7 +37,7 @@ class CouncilClass(AbstractGetBinDataClass):
         Calls the superclass initializer, creates a requests.Session assigned to self._session, and sets self._have_session to False to indicate that an authenticated session has not yet been established.
         """
         super().__init__()
-        self._session = AchieveFormsSession()
+        self._session = AchieveFormsSession(FORM_URL)
         self._have_session = False
 
     def _initialise_session(self) -> None:

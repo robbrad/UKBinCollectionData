@@ -840,7 +840,7 @@
         "LAD24CD": "E07000097",
         "skip_get_url": true,
         "uprn": "10023088183",
-        "url": "https://east-herts.co.uk/api/services/",
+        "url": "https://www.eastherts.gov.uk",
         "wiki_name": "East Herts Council",
         "wiki_note": "Pass the UPRN. You can find it using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
@@ -1172,6 +1172,14 @@
         "wiki_name": "Great Yarmouth",
         "wiki_note": "Pass the postcode, and UPRN in their respective parameters."
     },
+    "GuernseyCouncil": {
+        "house_number": "10",
+        "postcode": "GY1 1BB",
+        "skip_get_url": true,
+        "url": "https://guernsey.isl-fusion.com",
+        "wiki_name": "Guernsey",
+        "wiki_note": "Provide your postcode, and your house number or name as the start of your address on the [collection calendar](https://guernsey.isl-fusion.com), for example `10` or `Bottom Flat, Bel-Voir`."
+    },
     "GuildfordCouncil": {
         "LAD24CD": "E07000209",
         "house_number": "THE LODGE",
@@ -1359,11 +1367,12 @@
         "wiki_note": "Pass the UPRN, or your postcode and house number. You can find the UPRN using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "InverclydeCouncil": {
-        "house_number": "Cartsburn Street",
-        "postcode": "PA15 1UL",
+        "house_number": "1 Aileymill Gardens",
+        "postcode": "PA16 0QF",
         "skip_get_url": true,
         "url": "https://www.inverclyde.gov.uk",
-        "wiki_name": "Inverclyde"
+        "wiki_name": "Inverclyde",
+        "wiki_note": "Provide your postcode, and your house number and street in the house number field, for example `1 Aileymill Gardens`. You can check how the council writes your address on its [map](https://maps.inverclyde.gov.uk/noticeboard8/noticeboard.aspx)."
     },
     "IpswichBoroughCouncil": {
         "LAD24CD": "E07000202",
@@ -2415,7 +2424,7 @@
         "LAD24CD": "E07000179",
         "skip_get_url": true,
         "uprn": "10033002851",
-        "url": "https://www.southoxon.gov.uk/south-oxfordshire-district-council/recycling-rubbish-and-waste/when-is-your-collection-day/",
+        "url": "https://forms.southandvale.gov.uk",
         "wiki_name": "South Oxfordshire",
         "wiki_note": "Provide your UPRN. Use [FindMyAddress](https://www.findmyaddress.co.uk/search) to locate it."
     },
@@ -2795,7 +2804,7 @@
         "custom_component_show_url_field": false,
         "skip_get_url": true,
         "uprn": "100121391443",
-        "url": "https://eform.whitehorsedc.gov.uk/ebase/BINZONE_DESKTOP.eb",
+        "url": "https://forms.southandvale.gov.uk",
         "wiki_name": "Vale of White Horse",
         "wiki_note": "Provide your UPRN."
     },

@@ -27,6 +27,9 @@ class CouncilClass(AbstractGetBinDataClass):
         postcode = kwargs.get("postcode")
         check_uprn(uprn)
         check_postcode(postcode)
+        if not page:
+            # Setups made before May 2024 ask for the page not to be fetched
+            page = self.get_data(kwargs["url"])
 
         values = {
             "__token": get_token(page),

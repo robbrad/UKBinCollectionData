@@ -343,11 +343,15 @@ def build_ukbcd_args(config_data: dict) -> list:
     def _format_headless(v):
         return ["--headless"] if v else ["--not-headless"]
 
+    def _format_skip_get_url(v):
+        return ["--skip_get_url"] if v else []
+
     def _format_web_driver(v):
         return [f"--web_driver={v.rstrip('/')}"] if v is not None else []
 
     formatters = {
         "headless": _format_headless,
+        "skip_get_url": _format_skip_get_url,
         "web_driver": _format_web_driver,
     }
 
