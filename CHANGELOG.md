@@ -1,4 +1,20 @@
 =======
+## 0.178.0 (2026-12-31)
+
+### Feat
+
+- add Guernsey
+
+### Fix
+
+- check every address on an Inverclyde street before trusting its dates
+- read South Oxfordshire and Vale of White Horse from their new service
+- read Inverclyde's dates from the council's map
+- pass on North Yorkshire's message when it finds no bin days
+- use the new Plymouth and Lincoln forms and name Anglesey's form page
+- let Welwyn Hatfield setups from before May 2024 fetch the page
+- **ha**: pass --skip_get_url to scraper and fix East Herts URL
+
 ## 0.177.0 (2026-12-29)
 
 ### Feat
