@@ -1172,6 +1172,14 @@
         "wiki_name": "Great Yarmouth",
         "wiki_note": "Pass the postcode, and UPRN in their respective parameters."
     },
+    "GuernseyCouncil": {
+        "house_number": "10",
+        "postcode": "GY1 1BB",
+        "skip_get_url": true,
+        "url": "https://guernsey.isl-fusion.com",
+        "wiki_name": "Guernsey",
+        "wiki_note": "Provide your postcode, and your house number or name as the start of your address on the [collection calendar](https://guernsey.isl-fusion.com), for example `10` or `Bottom Flat, Bel-Voir`."
+    },
     "GuildfordCouncil": {
         "LAD24CD": "E07000209",
         "house_number": "THE LODGE",
