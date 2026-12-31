@@ -20,16 +20,22 @@ class CouncilClass(AbstractGetBinDataClass):
         }
         headers = {"Content-Type": "application/x-www-form-urlencoded"}
 
-        response = requests.request("POST", url, headers=headers, data=payload)
+        response = requests.post(url, headers=headers, data=payload, timeout=60)
+        response.raise_for_status()
         bin_data_url = f"{response.url}/ajax"
 
-        response = requests.request("GET", bin_data_url)
+        response = requests.get(bin_data_url, timeout=60)
+        response.raise_for_status()
         bin_data = response.json()
 
         # Find the item containing HTML data (the index shifted from 1 to 2)
         html_data = None
         for item in bin_data:
-            if isinstance(item, dict) and isinstance(item.get("data"), str) and "<div" in item["data"]:
+            if (
+                isinstance(item, dict)
+                and isinstance(item.get("data"), str)
+                and "<div" in item["data"]
+            ):
                 html_data = item["data"]
                 break
 
@@ -38,10 +44,10 @@ class CouncilClass(AbstractGetBinDataClass):
 
         soup = BeautifulSoup(html_data, "html.parser")
 
-        table = (
-            soup.find("div", {"id": "upcoming-collection"}).find("table").find("tbody")
-        )
-        rows = table.find_all("tr")
+        rows = soup.select("#upcoming-collection table tbody tr")
+        if not rows:
+            message = soup.get_text(" ", strip=True)
+            raise ValueError(f"The council returned no bin days for {uprn}: {message}")
 
         data = {"bins": []}
 
