@@ -72,8 +72,9 @@ class CouncilClass(AbstractGetBinDataClass):
         # Parse the provided date string (e.g. "23 January")
         date_obj = datetime.strptime(date_str, "%d %B")
 
-        # Check if the provided date has already passed this year
-        if date_obj.replace(year=current_year) < current_date:
+        # Check if the provided date has already passed this year. Compare dates, not
+        # times, so that a collection due today is not moved to next year
+        if date_obj.replace(year=current_year).date() < current_date.date():
             # If the date has passed this year, assume the next year
             date_obj = date_obj.replace(year=current_year + 1)
         else:
