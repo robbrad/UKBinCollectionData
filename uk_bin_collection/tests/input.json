@@ -778,11 +778,13 @@
     },
     "DurhamCouncil": {
         "LAD24CD": "E06000047",
+        "house_number": "2",
+        "postcode": "DH7 6TH",
         "skip_get_url": true,
-        "uprn": "200003218818",
+        "uprn": "100110423301",
         "url": "https://www.durham.gov.uk/bincollections?uprn=",
         "wiki_name": "County Durham",
-        "wiki_note": "Pass the UPRN. You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search)."
+        "wiki_note": "Pass the postcode and house number, or the UPRN."
     },
     "EalingCouncil": {
         "LAD24CD": "E09000009",
