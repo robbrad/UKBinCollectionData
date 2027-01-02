@@ -1,121 +1,93 @@
-"""Gloucester must wait for the address option, not just the dropdown element."""
+"""Gloucester must only look up bins for an address offered for the postcode."""
 
 from unittest.mock import MagicMock, patch
 
 import pytest
-from selenium.common.exceptions import TimeoutException
 
 from uk_bin_collection.uk_bin_collection.councils import GloucesterCityCouncil
 
 MODULE_PATH = "uk_bin_collection.uk_bin_collection.councils.GloucesterCityCouncil"
-UPRN = "100120479507"
-POSTCODE = "GL2 0RR"
+UPRN = "10000000009"
+POSTCODE = "GL1 1ZZ"
+REFUSE_LOOKUP = GloucesterCityCouncil.ROUND_LOOKUPS["RefuseId"][0]
 
 
-def _option(value):
-    opt = MagicMock()
-    opt.get_attribute.return_value = value
-    return opt
+def _response(body):
+    response = MagicMock()
+    response.json.return_value = body
+    return response
 
 
-class _FakeWait:
-    """Stands in for WebDriverWait, running conditions against a fake driver.
+def _run(offered, uprn=UPRN):
+    """Run the scraper against a form that offers these UPRNs.
 
-    `EC.*` conditions are patched out to return sentinels, so the only
-    condition that actually executes here is the scraper's own callable - which
-    is the behaviour under test.
+    Returns the result and the lookups made, as (lookup id, fields) pairs.
+    Every address has one black bin, on round R1.
     """
+    rows = {
+        GloucesterCityCouncil.ADDRESS_LOOKUP: [{"uprn": u} for u in offered],
+        GloucesterCityCouncil.CONTAINERS_LOOKUP: [{"RefuseId": "C1"}],
+        REFUSE_LOOKUP: [{"Refuse1": "R1", "Refuse2": ""}],
+        GloucesterCityCouncil.NEXT_DATE_LOOKUP: [
+            {"NextRecycling1DateISO": "2027-01-04"}
+        ],
+    }
+    lookups = []
 
-    def __init__(self, driver, *args, **kwargs):
-        self._driver = driver
+    def post(url, params, json, **kwargs):
+        fields = json["formValues"]["Your waste collections"]
+        lookups.append((params["id"], {k: v["value"] for k, v in fields.items()}))
+        found = rows.get(params["id"], [])
+        # The platform sends an empty list, not an empty object, for no rows
+        data = {str(i): row for i, row in enumerate(found)} or []
+        return _response({"integration": {"transformed": {"rows_data": data}}})
 
-    def until(self, condition, *args, **kwargs):
-        if callable(condition) and not isinstance(condition, MagicMock):
-            deadline = 50
-            while deadline:
-                result = condition(self._driver)
-                if result:
-                    return result
-                deadline -= 1
-            raise TimeoutException()
-        return MagicMock()
+    session = MagicMock()
+    session.get.return_value = _response({"auth-session": "anonymous-session"})
+    session.post.side_effect = post
 
-
-def _driver_with(option_values, populate_after=0):
-    """A driver whose chooseAddress select gains its options after N polls."""
-    state = {"polls": 0}
-    select_element = MagicMock()
-
-    def find_element(by, name):
-        if name == "chooseAddress":
-            state["polls"] += 1
-            return select_element
-        return MagicMock()
-
-    driver = MagicMock()
-    driver.find_element.side_effect = find_element
-
-    def options_now():
-        if state["polls"] <= populate_after:
-            return [_option("")]
-        return [_option("")] + [_option(v) for v in option_values]
-
-    return driver, options_now, state
-
-
-def _run(option_values, populate_after=0):
-    driver, options_now, state = _driver_with(option_values, populate_after)
-
-    select_instance = MagicMock()
-    type(select_instance).options = property(lambda self: options_now())
-
-    with patch(f"{MODULE_PATH}.create_webdriver", return_value=driver), patch(
-        f"{MODULE_PATH}.WebDriverWait", _FakeWait
-    ), patch(f"{MODULE_PATH}.Select", return_value=select_instance), patch(
-        f"{MODULE_PATH}.EC"
-    ), patch(
+    with patch(f"{MODULE_PATH}.AchieveFormsSession", return_value=session), patch(
         f"{MODULE_PATH}.check_postcode", return_value=True
-    ), patch(
-        f"{MODULE_PATH}.check_uprn", return_value=True
-    ), patch(
-        f"{MODULE_PATH}.time.sleep"
     ):
         try:
-            GloucesterCityCouncil.CouncilClass().parse_data(
-                "", uprn=UPRN, postcode=POSTCODE, headless=True
+            result = GloucesterCityCouncil.CouncilClass().parse_data(
+                "", uprn=uprn, postcode=POSTCODE
             )
-        except ValueError:
-            # The scraper's own "UPRN not offered" error is under test.
+        except ValueError as error:
+            error.lookups = lookups
             raise
-        except Exception:
-            # Anything past the address selection runs into the mocked page
-            # source. Everything this module asserts on has already happened.
-            pass
-    return select_instance, state
+    return result, lookups
 
 
-def test_it_waits_for_the_option_to_appear_before_selecting():
-    # The dropdown exists from the first poll but is empty until the third;
-    # the scraper must keep polling rather than selecting into an empty list.
-    select_instance, state = _run([UPRN], populate_after=2)
+def test_an_empty_address_list_is_an_error_before_any_bin_lookup():
+    with pytest.raises(ValueError, match="0 address") as excinfo:
+        _run([])
 
-    select_instance.select_by_value.assert_called_once_with(UPRN)
-    assert state["polls"] > 2, "should have polled until the options arrived"
+    assert excinfo.value.lookups == [
+        (GloucesterCityCouncil.ADDRESS_LOOKUP, {"find_postcode": POSTCODE})
+    ]
 
 
-def test_it_selects_immediately_when_the_options_are_already_there():
-    select_instance, _ = _run([UPRN], populate_after=0)
-    select_instance.select_by_value.assert_called_once_with(UPRN)
+@pytest.mark.parametrize("uprn", [UPRN, f"  {UPRN}", UPRN.zfill(12)])
+def test_an_offered_uprn_is_the_one_looked_up(uprn):
+    result, lookups = _run(["100000000001", UPRN], uprn=uprn)
+
+    assert (GloucesterCityCouncil.CONTAINERS_LOOKUP, {"binUprn": UPRN}) in lookups
+    assert result == {
+        "bins": [
+            {"type": "Household waste (black bin)", "collectionDate": "04/01/2027"}
+        ]
+    }
 
 
 def test_a_uprn_that_is_never_offered_is_a_clear_error():
     with pytest.raises(ValueError, match="was not offered for postcode"):
-        _run(["100000000001", "100000000002"], populate_after=0)
+        _run(["100000000001", "100000000002"])
 
 
 def test_the_error_names_the_uprn_and_the_count_of_addresses_offered():
     with pytest.raises(ValueError) as excinfo:
-        _run(["100000000001", "100000000002"], populate_after=0)
+        _run(["100000000001", "100000000002"])
 
     message = str(excinfo.value)
     assert UPRN in message
