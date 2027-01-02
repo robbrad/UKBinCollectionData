@@ -1,4 +1,4 @@
-from datetime import date, datetime
+import re
 
 import requests
 from bs4 import BeautifulSoup
@@ -7,7 +7,33 @@ from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 
-# import the wonderful Beautiful Soup and the URL grabber
+FLAT = re.compile(r"\b(flat|apartment|apt|unit|maisonette|annexe?|floor|studio|room)\b", re.I)
+
+
+def find_address(addresses: list, paon: str) -> tuple:
+    """
+    Pick the (text, link) of a house from addresses like "2, SOUTH ROAD, WOKING",
+    "HIGH TREES, 476, WOODHAM LANE, WOKING" or "166, FLAT ABOVE, HIGH ROAD, BYFLEET".
+    """
+    matches = matching_addresses(addresses, paon, label=lambda a: a[0])
+    if not matches and paon[:1].isdigit():
+        # The number of a house with a name comes after the name
+        matches = matching_addresses(
+            [a for a in addresses if not a[0][:1].isdigit()],
+            paon,
+            label=lambda a: a[0].partition(",")[2].strip(),
+        )
+    if len(matches) > 1 and not FLAT.search(paon):
+        # A bare house number is the house itself, not the flat above it
+        matches = [a for a in matches if not FLAT.search(a[0])] or matches
+    if len(matches) == 1:
+        return matches[0]
+    raise ValueError(
+        f"{len(matches)} addresses match '{paon}', one needed. Addresses found: "
+        + "; ".join(a[0] for a in (matches or addresses)[:10])
+    )
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -16,129 +42,68 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        # pindex isn't actually paon, it's a url parameter that I'm guessing the council use as a property id
-        data = {"bins": []}
-        user_paon = kwargs.get("paon")
+        user_paon = str(kwargs.get("paon") or kwargs.get("house_number") or "").strip()
         user_postcode = kwargs.get("postcode")
+        check_paon(user_paon)
         check_postcode(user_postcode)
 
-        # WBC use a url parameter called "Track" that's generated when you start a form session.
-        # So first off, open the page, find the page link and copy it with the Track
-        start_url = "https://wav-wrp.whitespacews.com/"
-        s = requests.Session()
-        response = s.get(start_url)
-        soup = BeautifulSoup(response.content, features="html.parser")
-        soup.prettify()
-        collection_page_link = soup.find_all(
-            "p", {"class": "govuk-body govuk-!-margin-bottom-0 colorblue lineheight15"}
-        )[0].find("a")["href"]
-        track_id = collection_page_link[33:60]
-
-        # Next we need to search using the postcode, but this is actually an important POST request
-        pc_headers = {
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,"
-            "image/webp,image/apng,*/*;q=0.8",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Cache-Control": "max-age=0",
-            "Connection": "keep-alive",
-            "Origin": "https://wav-wrp.whitespacews.com",
-            "Referer": "https://wav-wrp.whitespacews.com/"
-            + track_id
-            + "&serviceID=A&seq=2",
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "same-origin",
-            "Sec-Fetch-User": "?1",
-            "Sec-GPC": "1",
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, "
-            "like Gecko) Chrome/134.0.0.0 Safari/537.36",
-        }
-        form_data = {
-            "address_name_number": "",
-            "address_street": "",
-            "street_town": "",
-            "address_postcode": user_postcode,
-        }
-        response = s.post(
-            "https://wav-wrp.whitespacews.com/mop.php?serviceID=A&"
-            + track_id
-            + "&seq=2",
-            headers=pc_headers,
-            data=form_data,
-        )
-
-        soup = BeautifulSoup(response.content, features="html.parser")
-        soup.prettify()
-
-        aria_labels = soup.find_all(
-            "a",
+        root_url = "https://wav-wrp.whitespacews.com/"
+        session = requests.Session()
+        session.headers.update(
             {
-                "class": "app-subnav__link govuk-link clicker colordarkblue fontfamilyArial fontsize12rem"
-            },
-        )
-
-        match = next(
-            (
-                a
-                for a in aria_labels
-                if a.get("aria-label", "").startswith(user_paon + ",")
-            ),
-            None,
-        )
-
-        # match is a Tag (or None)
-        if match:
-            request_url = "https://wav-wrp.whitespacews.com/" + match["href"]
-        else:
-            raise RuntimeError(
-                "Unable to find house number/name "
-                + user_paon
-                + " in dropdown list for "
-                + user_postcode
-            )
-
-        headers = {
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,"
-            "image/webp,image/apng,*/*;q=0.8",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Connection": "keep-alive",
-            "Referer": "https://wav-wrp.whitespacews.com/mop.php?serviceID=A&"
-            + track_id
-            + "&seq=2",
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "same-origin",
-            "Sec-Fetch-User": "?1",
-            "Sec-GPC": "1",
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, "
-            "like Gecko) Chrome/134.0.0.0 Safari/537.36",
-        }
-
-        response = s.get(request_url, headers=headers)
-        soup = BeautifulSoup(response.content, features="html.parser")
-        soup.prettify()
-
-        # Find the list elements
-        u1_block = soup.find_all(
-            "ul",
-            {
-                "class": "displayinlineblock justifycontentleft alignitemscenter margin0 padding0"
-            },
-        )
-
-        for element in u1_block:
-            x = element.find_all_next(
-                "li", {"class": "displayinlineblock padding0px20px5px0px"}
-            )
-            # print(x)
-            dict_data = {
-                "type": x[2].text.strip(),
-                "collectionDate": datetime.strptime(
-                    x[1].text.strip(), date_format
-                ).strftime(date_format),
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
             }
-            data["bins"].append(dict_data)
+        )
 
-        return data
+        # The search box takes only the number or the name, not the street
+        number = re.match(r"\d+\w*", user_paon)
+        search = number.group() if number else user_paon.split(",")[0]
+
+        # The portal starts a new session for an address search that has no "Track" ID
+        # yet, so there is no need to load its home page first (1 to 2 seconds).
+        response = session.post(
+            f"{root_url}mop.php",
+            params={"serviceID": "A", "seq": "2"},
+            data={
+                "address_name_number": search,
+                "address_street": "",
+                "street_town": "",
+                "address_postcode": user_postcode,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, features="html.parser")
+
+        # The search finds "1" in "11" and "Flat 1" too, so pick the exact house
+        addresses = [
+            (link.get_text(" ", strip=True), link["href"])
+            for link in soup.select("#property_list a[href*='seq=3']")
+        ]
+        _, href = find_address(addresses, user_paon)
+
+        response = session.get(requests.compat.urljoin(root_url, href), timeout=30)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, features="html.parser")
+
+        bindata = {"bins": []}
+        # Every collection is its own list: an icon, the date and the bin
+        for row in soup.select("#scheduled-collections ul.displayinlineblock"):
+            items = [li.get_text(strip=True) for li in row.find_all("li")]
+            bin_type = items[2]
+            bindata["bins"].append(
+                {
+                    "type": bin_type,
+                    "collectionDate": datetime.strptime(
+                        items[1], date_format
+                    ).strftime(date_format),
+                }
+            )
+
+        if not bindata["bins"]:
+            raise ValueError("No collections found for this address.")
+
+        bindata["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
+        return bindata
