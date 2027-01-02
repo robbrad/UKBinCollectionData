@@ -1,198 +1,151 @@
+import json
 import re
-import time
-from datetime import datetime
 
+import requests
 from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.wait import WebDriverWait
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+SITE = "https://waste.nc.north-herts.gov.uk"
+SEARCH_PAGE = f"{SITE}/w/webpage/find-bin-collection-day-input-address"
+AJAX = {"X-Requested-With": "XMLHttpRequest"}
+NEXT_COLLECTION = re.compile(
+    r"Next collection\s+(?:on\s+)?"
+    r"([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4})"
+)
 
-_ORDINAL_RE = re.compile(r"(\d+)(?:st|nd|rd|th)", re.IGNORECASE)
+
+def load_content(session: requests.Session, url: str) -> tuple:
+    """(soup, token) of a page: the portal sends an empty page, then its content as JSON."""
+    response = session.get(url, timeout=30)
+    response.raise_for_status()
+    token = re.search(r"var CSRF = '([0-9a-f]+)'", response.text)
+    if not token:
+        raise ValueError("The council's bin day page has changed or is unavailable.")
+    content = session.post(
+        response.url,
+        data={"_update_page_content_request": 1, "form_check_ajax": token.group(1)},
+        headers=AJAX,
+        timeout=30,
+    )
+    content.raise_for_status()
+    return BeautifulSoup(content.json()["data"], "html.parser"), token.group(1)
 
 
-def _strip_ordinal(date_text: str) -> str:
-    return _ORDINAL_RE.sub(r"\1", date_text).strip()
+def find_addresses(session, form, token: str, postcode: str) -> list:
+    """(id, address) pairs that the address box suggests for a postcode."""
+    box = form.find(attrs={"data-instance_name": re.compile("type_ahead")})
+    params = json.loads(box["data-params"])
+    query = form["data-submit_destination"].split("?", 1)[1]
+    response = session.post(
+        f"{SITE}/w/ajax?{query}&ajax_action=html_get_type_ahead_results",
+        data={
+            "levels": params["levels"],
+            "search_string": postcode,
+            "display_limit": params["display_limit"],
+            "form_check_ajax": token,
+        },
+        headers=AJAX,
+        timeout=30,
+    )
+    response.raise_for_status()
+    results = BeautifulSoup(response.text, "html.parser")
+    return [
+        (item["data-id"], item.get_text(" ", strip=True))
+        for item in results.select("li[data-id]")
+    ]
+
+
+def match_address(addresses: list, paon: str) -> tuple:
+    """
+    The one (id, address) pair for a house number or name, or an error. A building's name
+    can come before its number, as in "The Bull 28 High Street". That address only counts
+    when the street is given too, and never when it is a flat in the building.
+    """
+    if re.match(r"\d+[A-Za-z]?,?\s+[A-Za-z]{2}", paon.strip()) and not matching_addresses(
+        addresses, paon, lambda a: a[1]
+    ):
+        named = [
+            (address, found.group(1))
+            for address in addresses
+            if (found := re.match(r"\D+\s(\d.*)", address[1]))
+            and not re.search(r"\b(flat|apartment|unit|room|studio)\b", address[1], re.I)
+        ]
+        if matching_addresses(named, paon, lambda n: n[1]):
+            return select_unique_address(named, paon, lambda n: n[1])[0]
+    return select_unique_address(addresses, paon, lambda a: a[1])
+
+
+def choose_address(session, form, token: str, address_id: str) -> str:
+    """Submit the form for one address and return the link to its bin days."""
+    fields = {
+        field["name"]: field.get("value", "")
+        for field in form.find_all("input", attrs={"name": True})
+    }
+    fields[form.find("input", class_="relation_path_value")["name"]] = address_id
+    fields.update({"_update_page_content_request": 1, "form_check_ajax": token})
+    response = session.post(
+        SITE + form["data-submit_destination"],
+        data=fields,
+        headers=AJAX,
+        timeout=30,
+    )
+    response.raise_for_status()
+    link = response.json().get("redirect_url")
+    if not link:
+        raise ValueError("The council's form did not accept the address.")
+    return SITE + link
 
 
 class CouncilClass(AbstractGetBinDataClass):
+    """
+    The council uses a Netcall Liberty Create portal: search for a postcode, choose an
+    address, and the portal redirects to a page with the next date of each bin. These
+    are the calls its pages make. No UPRN shortcut exists, as every link is signed for
+    the session.
+    """
+
     def parse_data(self, page: str, **kwargs) -> dict:
-        """
-        NHDC migrated from the Cloud9 `citizenmobile/mobileapi/{UPRN}` endpoint
-        (now 404) to a Netcall Liberty Create portal at
-        waste.nc.north-herts.gov.uk. The new flow is a typeahead search keyed
-        on postcode/address, selection of a record, and a server-rendered
-        result page. No public UPRN shortcut exists — submit URLs carry an
-        auth signature bound to the session-issued webpage_token.
+        postcode = kwargs.get("postcode")
+        paon = kwargs.get("paon") or kwargs.get("house_number")
+        check_postcode(postcode)
+        check_paon(paon)
+        # The search only finds postcodes written with a space
+        postcode = re.sub(r"\s+", "", postcode).upper()
+        postcode = f"{postcode[:-3]} {postcode[-3:]}"
 
-        kwargs:
-            postcode (str): required.
-            paon    (str): required. Matched as a case-insensitive substring
-                           against the typeahead list item text.
-            web_driver, headless: passed through to create_webdriver.
-        """
-        driver = None
-        try:
-            user_postcode = kwargs.get("postcode")
-            user_paon = kwargs.get("paon")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_postcode(user_postcode)
-            check_paon(user_paon)
+        session = requests.Session()
+        session.headers["User-Agent"] = "Mozilla/5.0"
+        soup, token = load_content(session, SEARCH_PAGE)
+        form = soup.find("form", attrs={"data-submit_destination": True})
+        if not form:
+            raise ValueError("The council's bin day page shows no address search.")
 
-            user_agent = (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36"
+        addresses = find_addresses(session, form, token, postcode)
+        address_id, _ = match_address(addresses, str(paon))
+        soup, _ = load_content(session, choose_address(session, form, token, address_id))
+
+        # Each bin is a table that starts with its name. The page holds them twice, once
+        # for small screens.
+        collections = set()
+        for record in soup.select(".listing_template_record"):
+            name = record.find("strong")
+            found = NEXT_COLLECTION.search(record.get_text(" ", strip=True))
+            if not name or not found:
+                continue
+            date = datetime.strptime(
+                remove_ordinal_indicator_from_date_string(found.group(1)),
+                "%A %d %B %Y",
             )
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(
-                "https://waste.nc.north-herts.gov.uk/w/webpage/find-bin-collection-day-input-address"
-            )
+            bin_type = name.get_text(" ", strip=True).replace(" and ", " & ")
+            collections.add((date, bin_type))
+        if not collections:
+            raise ValueError("The council's page shows no collection dates.")
 
-            wait = WebDriverWait(driver, 30)
-
-            # Typeahead input — Liberty's visible field uses this class
-            search_input = wait.until(
-                EC.element_to_be_clickable((
-                    By.CSS_SELECTOR,
-                    "input.relation_path_type_ahead_search",
-                ))
-            )
-            search_input.click()
-            search_input.clear()
-            # send_keys one char at a time so Liberty's debounced keyup fires
-            for ch in user_postcode:
-                search_input.send_keys(ch)
-                time.sleep(0.05)
-            # Nudge the debounce
-            search_input.send_keys(Keys.END)
-
-            # Wait for result list to appear and populate
-            result_list_locator = (
-                By.CSS_SELECTOR,
-                "div.relation_path_type_ahead_results_holder ul.result_list li[data-id]",
-            )
-            wait.until(EC.presence_of_element_located(result_list_locator))
-            # Give it another beat for all results to arrive
-            time.sleep(1)
-
-            items = driver.find_elements(*result_list_locator)
-            if not items:
-                raise ValueError(
-                    f"NHDC typeahead returned no addresses for postcode {user_postcode}"
-                )
-
-            paon_lc = str(user_paon).lower()
-            target = None
-            for li in items:
-                if paon_lc in li.text.lower():
-                    target = li
-                    break
-            if target is None:
-                # Fall back to the first result rather than blow up — caller
-                # may have supplied just a postcode for a single-property match
-                target = items[0]
-
-            target.click()
-            time.sleep(0.5)
-
-            submit_btn = wait.until(
-                EC.element_to_be_clickable((
-                    By.CSS_SELECTOR,
-                    'input[type="submit"][aria-label="Select address and continue"]',
-                ))
-            )
-            submit_btn.click()
-
-            # Wait for the result page — URL pattern ends in "show-details"
-            WebDriverWait(driver, 30).until(
-                lambda d: "show-details" in d.current_url
-            )
-            # Wait for the bin content to render
-            WebDriverWait(driver, 30).until(
-                EC.presence_of_element_located((
-                    By.XPATH,
-                    "//strong[normalize-space()='Next collection']",
-                ))
-            )
-
-            soup = BeautifulSoup(driver.page_source, "html.parser")
-
-            data = {"bins": []}
-
-            # Liberty renders each bin type as a block containing:
-            #   <h*>Cardboard & Paper</h*>
-            #   <table> ... <p><strong>Next collection</strong><br>Thursday 23rd April 2026</p> ...
-            # The bin type heading can be h2/h3/h4/strong depending on theme.
-            # Strategy: find each <strong>Next collection</strong>, walk up to
-            # the enclosing block, look back for the most recent heading text
-            # naming the bin type.
-            bin_type_whitelist = {
-                "Cardboard & Paper",
-                "Cardboard and Paper",
-                "Food Waste",
-                "Non-Recyclable Waste",
-                "Non Recyclable Waste",
-                "Garden Waste",
-                "Mixed Recycling",
-                "Refuse",
-                "Glass",
-            }
-
-            # Collect (bin_type, date) pairs by walking the DOM order
-            body_text_nodes = []
-            for el in soup.find_all(["h1", "h2", "h3", "h4", "h5", "strong", "p"]):
-                text = el.get_text(" ", strip=True)
-                if not text:
-                    continue
-                body_text_nodes.append((el, text))
-
-            current_type = None
-            for el, text in body_text_nodes:
-                # Match a bin-type heading
-                for candidate in bin_type_whitelist:
-                    if text.lower() == candidate.lower():
-                        current_type = candidate.replace(" and ", " & ")
-                        break
-                # Match a "Next collection" block — the date is either after
-                # the <br> in the same <p>, or the element's trailing text
-                if "Next collection" in text and current_type:
-                    # Pull the date from element text after the "Next collection" label
-                    date_match = re.search(
-                        r"Next collection\s+(?:on\s+)?"
-                        r"([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]+\s+\d{4})",
-                        text,
-                    )
-                    if date_match:
-                        raw = _strip_ordinal(date_match.group(1))
-                        try:
-                            parsed = datetime.strptime(raw, "%A %d %B %Y")
-                        except ValueError:
-                            continue
-                        data["bins"].append({
-                            "type": current_type,
-                            "collectionDate": parsed.strftime(date_format),
-                        })
-
-            # Dedupe while preserving order
-            seen = set()
-            unique = []
-            for b in data["bins"]:
-                key = (b["type"], b["collectionDate"])
-                if key in seen:
-                    continue
-                seen.add(key)
-                unique.append(b)
-            data["bins"] = unique
-
-            data["bins"].sort(
-                key=lambda x: datetime.strptime(x["collectionDate"], date_format)
-            )
-            return data
-        finally:
-            if driver is not None:
-                driver.quit()
+        return {
+            "bins": [
+                {"type": bin_type, "collectionDate": date.strftime(date_format)}
+                for date, bin_type in sorted(collections)
+            ]
+        }
