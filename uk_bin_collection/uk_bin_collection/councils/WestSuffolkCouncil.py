@@ -1,99 +1,83 @@
-import itertools
+import random
+import time
 
-from bs4 import BeautifulSoup, Tag
+import requests
 from dateutil.parser import parse as date_parse
 
-from uk_bin_collection.uk_bin_collection.common import *
+from uk_bin_collection.uk_bin_collection.common import (
+    check_uprn,
+    date_format,
+    get_nearest_occurrence_from_day_month,
+)
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+API_URL = "https://maps.westsuffolk.gov.uk/getdata.aspx"
+# West Suffolk's IIS returns 404 to requests without a User-Agent
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+    )
+}
+# The service sometimes fails when two people look up their address at the same
+# moment, and works when asked again
+ATTEMPTS = 3
+
+
+def plain(name: str) -> str:
+    """The service writes spaces as underscores: "Black__Bins" is "Black Bins"."""
+    return " ".join(name.replace("_", " ").split())
 
 
 class CouncilClass(AbstractGetBinDataClass):
+    """
+    "My West Suffolk" is Astun iShare. Its data service returns the "Waste and
+    recycling" panel on its own, without the rest of the page.
+    """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        data = {"bins": []}
         user_uprn = kwargs.get("uprn")
+        check_uprn(user_uprn)
 
-        api_url = f"https://maps.westsuffolk.gov.uk/MyWestSuffolk.aspx?action=SetAddress&UniqueId={user_uprn}"
-
-        # West Suffolk's IIS now returns 404 to requests without a User-Agent,
-        # so send a realistic browser UA to get a valid response.
-        headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+        for attempt in range(ATTEMPTS):
+            if attempt:
+                time.sleep(random.uniform(0.5, 1.5))
+            response = requests.get(
+                API_URL,
+                params={
+                    "RequestType": "LocalInfo",
+                    "ms": "mapsources/MyHouse",
+                    "group": "Waste and recycling",
+                    "format": "JSON",
+                    "uid": user_uprn,
+                },
+                headers=HEADERS,
+                timeout=30,
             )
-        }
-        response = requests.get(api_url, headers=headers, timeout=30)
+            response.raise_for_status()
+            if "Error in the application" not in response.text[:500]:
+                break
+        if response.text.startswith("ERROR"):
+            raise ValueError(f"No data for UPRN {user_uprn}: {response.text[:200]}")
 
-        soup = BeautifulSoup(response.text, features="html.parser")
-        soup.prettify()
-
-        def panel_search(cur_tag: Tag):
-            """
-            Helper function to find the correct tag
-            """
-            if cur_tag.name != "div":
-                return False
-
-            tag_class = cur_tag.attrs.get("class", None)
-            if tag_class is None:
-                return False
-
-            # The header was renamed from "Bin collection days" to
-            # "Bin collection days current"; match as a substring so the
-            # scraper survives either label.
-            parent_has_header = cur_tag.parent.find_all(
-                "h4", string=lambda s: s and "Bin collection days" in s
-            )
-            if len(parent_has_header) < 1:
-                return False
-
-            return "atPanelData" in tag_class
-
-        collection_tag = soup.body.find_all(panel_search)
-
-        # Parse the resultant div
-        for tag in collection_tag:
-            text_list = list(tag.stripped_strings)
-
-            # Filter out any empty strings or whitespace-only entries
-            text_list = [text.strip() for text in text_list if text.strip()]
-
-            # Check if we have an even number of elements
-            if len(text_list) % 2 != 0:
-                # If odd number, log warning and skip the last element
-                # This handles cases where there's extra text or a missing date
-                text_list = text_list[:-1]
-
-            # Create and parse the list as tuples of name:date
-            for bin_name, collection_date in itertools.batched(text_list, 2):
-                try:
-                    # Clean-up the bin_name
-                    bin_name_clean = (
-                        bin_name.strip()
-                        .replace("\r", "")
-                        .replace("\n", "")
-                        .replace(":", "")
-                    )
-                    bin_name_clean = re.sub(" +", " ", bin_name_clean)
-
-                    # Get the bin colour
-                    bin_colour = "".join(re.findall(r"^(.*) ", bin_name_clean))
-
-                    # Parse the date
-                    next_collection = date_parse(collection_date)
+        data = {"bins": []}
+        for entry in response.json():
+            for heading, result in entry["Results"].items():
+                # Has also been called "Bin collection days current"
+                if not plain(heading).startswith("Bin collection days"):
+                    continue
+                for bin_name, collection_date in result.items():
+                    if not collection_date or not collection_date.strip():
+                        continue
                     next_collection = get_nearest_occurrence_from_day_month(
-                        next_collection
+                        date_parse(collection_date)
                     )
-
-                    dict_data = {
-                        "type": bin_name_clean,
-                        "collectionDate": next_collection.strftime(date_format),
-                    }
-
-                    data["bins"].append(dict_data)
-
-                except Exception as ex:
-                    raise ValueError(f"Error parsing bin data: {ex}")
-
+                    data["bins"].append(
+                        {
+                            "type": plain(bin_name),
+                            "collectionDate": next_collection.strftime(date_format),
+                        }
+                    )
+        if not data["bins"]:
+            raise ValueError(f"No collection dates found for UPRN {user_uprn}")
         return data
