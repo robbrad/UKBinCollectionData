@@ -634,7 +634,6 @@
         "postcode": "GL56 0GB",
         "skip_get_url": true,
         "url": "https://community.cotswold.gov.uk/s/waste-collection-enquiry",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Cotswold",
         "wiki_note": "Pass the full address in the house number and postcode in"
     },
