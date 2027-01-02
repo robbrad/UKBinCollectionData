@@ -113,3 +113,22 @@ def test_lincoln_reads_the_new_form(details, uprn):
 def test_lincoln_without_collections_says_so():
     with pytest.raises(ValueError, match="no upcoming collections"):
         run(LincolnCouncil, {LincolnCouncil.COLLECTIONS_LOOKUP_ID: []}, uprn="1")
+
+
+@pytest.mark.parametrize(
+    "paon, message",
+    [
+        ("3", "No address starting with '3'"),  # also in the postcode
+        ("LINCOLN", "No address starting with 'LINCOLN'"),
+        (None, "Invalid house number"),
+    ],
+)
+def test_lincoln_never_guesses_the_house(paon, message):
+    with patch.object(LincolnCouncil, "check_postcode"):
+        with pytest.raises(ValueError, match=message):
+            run(
+                LincolnCouncil,
+                {LincolnCouncil.ADDRESS_LOOKUP_ID: ADDRESSES},
+                postcode="LN1 3AE",
+                paon=paon,
+            )

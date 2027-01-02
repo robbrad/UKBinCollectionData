@@ -4,7 +4,12 @@ from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
 from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
-from uk_bin_collection.uk_bin_collection.common import check_postcode, date_format
+from uk_bin_collection.uk_bin_collection.common import (
+    check_paon,
+    check_postcode,
+    date_format,
+    select_unique_address,
+)
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 HOST = "contact.lincoln.gov.uk"
@@ -81,13 +86,14 @@ class CouncilClass(AbstractGetBinDataClass):
             # Setups made for the old form hold 12 digits
             uprn = str(uprn).lstrip("0")
         else:
+            paon = kwargs.get("paon") or kwargs.get("house_number")
             check_postcode(postcode)
+            check_paon(paon)
             addresses = run_lookup(ADDRESS_LOOKUP_ID, {"street_search": postcode})
             if not addresses:
                 raise ValueError(f"No addresses were found for {postcode}")
-            paon = kwargs.get("paon")
-            uprn = (
-                self._match_by_paon(addresses, paon) if paon else next(iter(addresses))
+            uprn, _ = select_unique_address(
+                list(addresses.items()), paon, label=lambda item: item[1]["display"]
             )
 
         today = datetime.now()
@@ -107,27 +113,3 @@ class CouncilClass(AbstractGetBinDataClass):
         if not bins:
             raise ValueError(f"Lincoln has no upcoming collections for UPRN {uprn}")
         return {"bins": bins}
-
-    @staticmethod
-    def _match_by_paon(rows_data, paon):
-        """Match address by house number/name using the display field."""
-        paon_norm = str(paon).strip().upper()
-
-        for uprn, data in rows_data.items():
-            display = str(data.get("display", "")).upper()
-            first_line = display.split("\n")[0].strip()
-            if (
-                first_line.startswith(paon_norm + " ")
-                or first_line.startswith(paon_norm + ",")
-                or first_line == paon_norm
-            ):
-                return uprn
-
-        for uprn, data in rows_data.items():
-            display = str(data.get("display", "")).upper()
-            if paon_norm in display:
-                return uprn
-
-        raise ValueError(
-            f"Could not match house number/name '{paon}' in address results"
-        )
