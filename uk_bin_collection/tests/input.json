@@ -390,9 +390,9 @@
     "BroxbourneCouncil": {
         "LAD24CD": "E07000095",
         "postcode": "EN8 7FL",
+        "skip_get_url": true,
         "uprn": "148048608",
         "url": "https://www.broxbourne.gov.uk",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Broxbourne",
         "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
     },
