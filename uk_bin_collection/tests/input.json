@@ -2501,7 +2501,6 @@
         "postcode": "L34 2GA",
         "skip_get_url": true,
         "url": "https://www.sthelens.gov.uk/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "St. Helens",
         "wiki_note": "Pass the house name/number in the house number parameter, wrapped in double quotes"
     },
