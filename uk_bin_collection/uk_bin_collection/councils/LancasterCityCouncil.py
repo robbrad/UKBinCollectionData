@@ -1,9 +1,9 @@
-from datetime import datetime
+import re
 
 import requests
 from bs4 import BeautifulSoup
 
-from uk_bin_collection.uk_bin_collection.common import date_format
+from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 
@@ -23,6 +23,33 @@ SUFFIXES = (
 )
 
 
+FLAT = re.compile(r"\b(flat|apartment|apt|unit|maisonette|annexe?|floor|studio|room)\b", re.I)
+
+
+def find_address(addresses: list, paon: str) -> tuple:
+    """
+    Pick the (text, link) of a house from addresses like "11, QUEEN STREET, LANCASTER"
+    or "13, FLAT 1, QUEEN STREET, LANCASTER". A house with a name has its number second.
+    """
+    matches = matching_addresses(addresses, paon, label=lambda a: a[0])
+    if not matches and paon[:1].isdigit():
+        # The number of a house with a name comes after the name
+        matches = matching_addresses(
+            [a for a in addresses if not a[0][:1].isdigit()],
+            paon,
+            label=lambda a: a[0].partition(",")[2].strip(),
+        )
+    if len(matches) > 1 and not FLAT.search(paon):
+        # A bare house number is the house itself, not the flat above it
+        matches = [a for a in matches if not FLAT.search(a[0])] or matches
+    if len(matches) == 1:
+        return matches[0]
+    raise ValueError(
+        f"{len(matches)} addresses match '{paon}', one needed. Addresses found: "
+        + "; ".join(a[0] for a in (matches or addresses)[:10])
+    )
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -31,99 +58,72 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        """Scrape the Lancaster waste portal and return scheduled collections by bin type."""
-        # data to return
-        data = {"bins": []}
+        user_paon = str(kwargs.get("paon") or kwargs.get("house_number") or "").strip()
+        user_postcode = kwargs.get("postcode")
+        check_paon(user_paon)
+        check_postcode(user_postcode)
 
-        # start session
-        # note: this ignores the given url
-        base_url = "https://lcc-wrp.whitespacews.com"
+        root_url = "https://lcc-wrp.whitespacews.com/"
         session = requests.Session()
-        response = session.get(base_url + "/#!")
-        links = [
-            a["href"]
-            for a in BeautifulSoup(response.text, features="html.parser").select("a")
-        ]
-        portal_link = ""
-        for l in links:
-            if "seq=1" in l:
-                portal_link = l
-
-        # fill address form
-        response = session.get(portal_link)
-        form = BeautifulSoup(response.text, features="html.parser").find("form")
-        form_url = dict(form.attrs).get("action")
-        payload = {
-            "address_name_number": kwargs.get("number"),
-            "address_street": "",
-            "address_postcode": kwargs.get("postcode"),
-        }
-
-        # get (first) found address
-        response = session.post(form_url, data=payload)
-        links = [
-            a["href"]
-            for a in BeautifulSoup(response.text, features="html.parser").select("a")
-        ]
-        addr_link = ""
-        for l in links:
-            if "seq=3" in l:
-                addr_link = base_url + "/" + l
-
-        # get json formatted bin data for addr
-        response = session.get(addr_link)
-        new_soup = BeautifulSoup(response.text, features="html.parser")
-        services = new_soup.find("section", {"id": "scheduled-collections"})
-
-        if services is None:
-            raise Exception("Could not find scheduled collections section on the page")
-
-        services_sub = services.find_all("li")
-        if not services_sub:
-            raise Exception("No collection services found")
-
-        for i in range(0, len(services_sub), 3):
-            if i + 2 < len(services_sub):
-                date_item = services_sub[i + 1]
-                type_item = services_sub[i + 2]
-                if date_item is None:
-                    raise Exception(f"Missing collection date element at index {i + 1}")
-                if type_item is None:
-                    raise Exception(f"Missing collection type element at index {i + 2}")
-
-                date_text = date_item.text.strip()
-                type_text = type_item.text.strip()
-
-                try:
-                    dt = datetime.strptime(date_text, "%d/%m/%Y").date()
-                except ValueError as exc:
-                    raise ValueError(
-                        "Unexpected Lancaster schedule date format: "
-                        f"date_text='{date_text}', type_text='{type_text}'"
-                    ) from exc
-
-                collection_type = next(
-                    (
-                        bin_type
-                        for bin_type in BIN_TYPES
-                        if type_text.startswith(bin_type)
-                    ),
-                    None,
-                )
-                if collection_type is None:
-                    collection_type = type_text
-                    for suffix in SUFFIXES:
-                        collection_type = collection_type.removesuffix(suffix)
-                if collection_type is not None:
-                    data["bins"].append(
-                        {
-                            "type": collection_type,
-                            "collectionDate": dt.strftime(date_format),
-                        }
-                    )
-
-        data["bins"].sort(
-            key=lambda x: datetime.strptime(x.get("collectionDate"), date_format)
+        session.headers.update(
+            {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+            }
         )
 
-        return data
+        # The search box takes only the number or the name, not the street
+        number = re.match(r"\d+\w*", user_paon)
+        search = number.group() if number else user_paon.split(",")[0]
+
+        # The portal starts a new session for an address search that has no "Track" ID
+        # yet, so there is no need to load its home page first (1 to 2 seconds).
+        response = session.post(
+            f"{root_url}mop.php",
+            params={"serviceID": "A", "seq": "2"},
+            data={
+                "address_name_number": search,
+                "address_street": "",
+                "street_town": "",
+                "address_postcode": user_postcode,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, features="html.parser")
+
+        # The search finds "1" in "11" and "Flat 1" too, so pick the exact house
+        addresses = [
+            (link.get_text(" ", strip=True), link["href"])
+            for link in soup.select("#property_list a[href*='seq=3']")
+        ]
+        _, href = find_address(addresses, user_paon)
+
+        response = session.get(requests.compat.urljoin(root_url, href), timeout=30)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, features="html.parser")
+
+        bindata = {"bins": []}
+        # Every collection is its own list: an icon, the date and the bin
+        for row in soup.select("#scheduled-collections ul.displayinlineblock"):
+            items = [li.get_text(strip=True) for li in row.find_all("li")]
+            bin_type = next((t for t in BIN_TYPES if items[2].startswith(t)), None)
+            if bin_type is None:
+                bin_type = items[2]
+                for suffix in SUFFIXES:
+                    bin_type = bin_type.removesuffix(suffix)
+            bindata["bins"].append(
+                {
+                    "type": bin_type,
+                    "collectionDate": datetime.strptime(
+                        items[1], date_format
+                    ).strftime(date_format),
+                }
+            )
+
+        if not bindata["bins"]:
+            raise ValueError("No collections found for this address.")
+
+        bindata["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
+        return bindata
