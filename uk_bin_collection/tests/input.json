@@ -3099,7 +3099,6 @@
         "skip_get_url": true,
         "uprn": "100120716273",
         "url": "https://selfservice.wychavon.gov.uk/wdcroundlookup/wdc_search.jsp",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Wychavon",
         "wiki_note": "Provide your UPRN and postcode. Find your UPRN using [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
