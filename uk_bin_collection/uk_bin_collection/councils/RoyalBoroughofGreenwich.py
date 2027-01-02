@@ -18,12 +18,19 @@ class CouncilClass(AbstractGetBinDataClass):
     implementation.
     """
 
-    # Method used to set the year from the holiday adjustments to avoid issues around the new year
-    def _set_year_from_month(self, date):
-        if date.month < datetime.now().month:
-            return date.replace(year=datetime.now().year + 1)
-        else:
-            return date.replace(year=datetime.now().year)
+    def _parse_holiday_date(self, date_str):
+        """
+        Parse a date such as "Thursday 31 December" from the holiday table, which
+        has no years. The weekday only fits one of last year, this year and next
+        year, so it gives the right year on both sides of New Year.
+        """
+        weekday = date_str.split()[0].lower()
+        this_year = datetime.now().year
+        for year in (this_year - 1, this_year, this_year + 1):
+            date = datetime.strptime(f"{date_str} {year}", "%A %d %B %Y")
+            if date.strftime("%A").lower() == weekday:
+                return date
+        raise ValueError(f"'{date_str}' does not fall near the current year")
 
     def _add_bin_dates(self, dates, bin_type, bindata, holiday_dict, offset_days):
         for date_str in dates:
@@ -109,11 +116,7 @@ class CouncilClass(AbstractGetBinDataClass):
                         original_collection_date = re.findall(
                             r"\w+ \d+ \w+", original_collection_date
                         )[0]
-                        original_collection_date = datetime.strptime(
-                            original_collection_date, "%A %d %B"
-                        )
-
-                        original_collection_date = self._set_year_from_month(
+                        original_collection_date = self._parse_holiday_date(
                             original_collection_date
                         )
 
@@ -124,11 +127,7 @@ class CouncilClass(AbstractGetBinDataClass):
                         new_collection_date = new_collection_date.replace(
                             " (bank holiday)", ""
                         )
-                        new_collection_date = datetime.strptime(
-                            new_collection_date, "%A %d %B"
-                        )
-                        # Handle the case where the new collection date is in the next year
-                        new_collection_date = self._set_year_from_month(
+                        new_collection_date = self._parse_holiday_date(
                             new_collection_date
                         )
 
