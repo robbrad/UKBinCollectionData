@@ -1,15 +1,65 @@
-from time import sleep
+import re
 
 from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import Select, WebDriverWait
 
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+BASE_URL = "https://my.northdevon.gov.uk"
+PAGE_URL = f"{BASE_URL}/service/WasteRecyclingCollectionCalendar"
 
-# import the wonderful Beautiful Soup and the URL grabber
+ADDRESS_LOOKUP = "5849617f4ce25"
+TOKEN_LOOKUP = "59e606ee95b7a"
+PERIOD_LOOKUP = "6255925ca44cb"
+JOBS_LOOKUP = "61091d927cd81"
+CALENDAR_LOOKUP = "610943652e64f"
+
+
+def find_uprn(rows: list, house: str) -> str:
+    """The UPRN of the one home that fits the house number or name, or ValueError."""
+    if not str(house or "").strip():
+        raise ValueError("A house number or name is needed to choose an address.")
+
+    def part(row, key):
+        return " ".join((row.get(key) or "").split())
+
+    def labels(row):
+        # A flat or house name comes before the number: "Summerland House 21 High Street"
+        home = f"{part(row, 'house')} {part(row, 'street')}"
+        unit = re.search(
+            r"\b(?:flat|apartment|unit|room)\s+\w+", part(row, "flat"), re.IGNORECASE
+        )
+        return [row["display"], home] + ([f"{unit.group()} {home}"] if unit else [])
+
+    matches = [row for row in rows if matching_addresses(labels(row), house)]
+    # "12" is number 12 itself if the council lists it, not a flat inside it
+    whole = {
+        (part(row, "house"), part(row, "street"))
+        for row in matches
+        if not part(row, "flat")
+    }
+    matches = [
+        row
+        for row in matches
+        if not part(row, "flat")
+        or (part(row, "house"), part(row, "street")) not in whole
+    ]
+
+    uprns = {row["uprn"] for row in matches}
+    if len(uprns) == 1:
+        return uprns.pop()
+    if matches:
+        raise ValueError(
+            f"'{house}' matches {len(uprns)} addresses, so give more of the address: "
+            + "; ".join(row["display"] for row in matches[:10])
+        )
+    raise ValueError(
+        f"No matching address found for '{house}'. The council lists: "
+        + "; ".join(row["display"] for row in rows[:10])
+    )
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the base
@@ -18,143 +68,112 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            user_uprn = kwargs.get("uprn")
-            user_postcode = kwargs.get("postcode")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_uprn(user_uprn)
-            check_postcode(user_postcode)
+        user_uprn = kwargs.get("uprn")
+        user_postcode = kwargs.get("postcode")
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
+        check_postcode(user_postcode)
+        if not user_uprn:
+            check_paon(user_paon)
 
-            # Create Selenium webdriver
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(
-                "https://my.northdevon.gov.uk/service/WasteRecyclingCollectionCalendar"
+        session = AchieveFormsSession(page_url=PAGE_URL)
+        response = session.get(
+            f"{BASE_URL}/authapi/isauthenticated",
+            params={
+                "uri": PAGE_URL,
+                "hostname": "my.northdevon.gov.uk",
+                "withCredentials": "true",
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        sid = response.json()["auth-session"]
+
+        def lookup(lookup_id, section, **fields):
+            response = session.post(
+                f"{BASE_URL}/apibroker/runLookup",
+                params={
+                    "id": lookup_id,
+                    "repeat_against": "",
+                    "noRetry": "false",
+                    "getOnlyTokens": "undefined",
+                    "log_id": "",
+                    "app_name": "AF-Renderer::Self",
+                    "sid": sid,
+                },
+                json={
+                    "formValues": {
+                        section: {k: {"value": v} for k, v in fields.items()}
+                    },
+                    "tokens": {"product": "Self"},
+                },
+                timeout=30,
             )
+            response.raise_for_status()
+            rows = response.json()["integration"]["transformed"]["rows_data"]
+            return list(rows.values()) if isinstance(rows, dict) else []
 
-            # Wait for iframe to load and switch to it
-            WebDriverWait(driver, 30).until(
-                EC.frame_to_be_available_and_switch_to_it((By.ID, "fillform-frame-1"))
-            )
+        addresses = lookup(
+            ADDRESS_LOOKUP,
+            "Your address",
+            postcode_search=user_postcode.replace(" ", ""),
+        )
+        if not addresses:
+            raise ValueError(f"No addresses found for postcode: {user_postcode}")
+        # The council writes an 11 digit UPRN with a zero in front
+        user_uprn = str(user_uprn or find_uprn(addresses, user_paon)).strip()
+        user_uprn = user_uprn.lstrip("0")
+        if user_uprn not in [row["uprn"].lstrip("0") for row in addresses]:
+            raise ValueError(f"UPRN {user_uprn} not found for {user_postcode}")
 
-            # Wait for postcode entry box
-            postcode = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.ID, "postcode_search"))
-            )
-            # Enter postcode
-            postcode.send_keys(user_postcode.replace(" ", ""))
+        # The page's own steps: a key for the council's waste system, the period
+        # its calendar covers, the jobs in it, and the calendar made from those
+        token = lookup(TOKEN_LOOKUP, "Calendar", UPRN=user_uprn)[0]["liveToken"]
+        period = lookup(PERIOD_LOOKUP, "Calendar", UPRN=user_uprn)[0]
+        jobs = lookup(
+            JOBS_LOOKUP,
+            "Calendar",
+            token=token,
+            uPRN=user_uprn,
+            calstartDate=period["calstartDate"],
+            calendDate=period["calendDate"],
+        )
+        if not jobs:
+            raise ValueError(f"No collections found for UPRN {user_uprn}")
+        calendar = lookup(
+            CALENDAR_LOOKUP,
+            "Calendar",
+            text1=",".join(job["ServiceDetail"] for job in jobs),
+            UPRN=user_uprn,
+        )
+        soup = BeautifulSoup(calendar[0]["Results2"], features="html.parser")
 
-            # Wait for address selection dropdown to appear
-            address = Select(
-                WebDriverWait(driver, 10).until(
-                    EC.visibility_of_element_located((By.ID, "chooseAddress"))
+        data = {"bins": []}
+        current_month_year = None
+        for li in soup.select("ul.wasteDates > li"):
+            classes = li.get("class", [])
+            if "MonthLabel" in classes:
+                # For example "April 2025"; the first list is a key without dates
+                current_month_year = li.get_text(strip=True)
+            elif {"BlackBin", "GreenBin", "Recycling"} & set(classes):
+                day = li.find("span", class_="wasteDay").get_text(strip=True)
+                if not day:
+                    continue
+                collection_date = datetime.strptime(
+                    f"{day} {current_month_year}", "%d %B %Y"
                 )
-            )
-
-            # Wait for spinner to disappear (signifies options are loaded for select)
-            WebDriverWait(driver, 10).until(
-                EC.invisibility_of_element_located(
-                    (By.CLASS_NAME, "spinner-outer")
-                )  # row-fluid spinner-outer
-            )
-
-            # Sometimes the options aren't fully there despite the spinner being gone, wait another 2 seconds.
-            sleep(2)
-
-            # Select address by UPRN
-            address.select_by_value(user_uprn)
-
-            # Wait for spinner to disappear (signifies data is loaded)
-            WebDriverWait(driver, 10).until(
-                EC.invisibility_of_element_located((By.CLASS_NAME, "spinner-outer"))
-            )
-
-            sleep(2)
-
-            address_confirmation = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.XPATH, "//h2[contains(text(), 'Your address')]")
+                data["bins"].append(
+                    {
+                        "type": li.find("span", class_="wasteType").get_text(
+                            strip=True
+                        ),
+                        "collectionDate": collection_date.strftime(date_format),
+                    }
                 )
-            )
 
-            next_button = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.XPATH, "//button/span[contains(@class, 'nextText')]")
-                )
-            )
+        if not data["bins"]:
+            raise ValueError(f"No collections found for UPRN {user_uprn}")
 
-            next_button.click()
-
-            results = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.XPATH, "//h4[contains(text(), 'Key')]")
-                )
-            )
-
-            # Find data table
-            data_table = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (
-                        By.XPATH,
-                        '//div[@data-field-name="html1"]/div[contains(@class, "fieldContent")]',
-                    )
-                )
-            )
-
-            # Make a BS4 object
-            soup = BeautifulSoup(
-                data_table.get_attribute("innerHTML"), features="html.parser"
-            )
-
-            # Initialize the data dictionary
-            data = {"bins": []}
-
-            # Loop through each list of waste dates
-            waste_sections = soup.find_all("ul", class_="wasteDates")
-
-            current_month_year = None
-
-            for section in waste_sections:
-                for li in section.find_all("li", recursive=False):
-                    if "MonthLabel" in li.get("class", []):
-                        # Extract month and year (e.g., "April 2025")
-                        header = li.find("h4")
-                        if header:
-                            current_month_year = header.text.strip()
-                    elif any(
-                        bin_class in li.get("class", [])
-                        for bin_class in ["BlackBin", "GreenBin", "Recycling"]
-                    ):
-                        bin_type = li.find("span", class_="wasteType").text.strip()
-                        day = li.find("span", class_="wasteDay").text.strip()
-                        weekday = li.find("span", class_="wasteName").text.strip()
-
-                        if current_month_year and day:
-                            try:
-                                full_date = f"{day} {current_month_year}"
-                                collection_date = datetime.strptime(
-                                    full_date, "%d %B %Y"
-                                ).strftime(date_format)
-                                dict_data = {
-                                    "type": bin_type,
-                                    "collectionDate": collection_date,
-                                }
-                                data["bins"].append(dict_data)
-                            except Exception as e:
-                                print(f"Skipping invalid date '{full_date}': {e}")
-
-            data["bins"].sort(
-                key=lambda x: datetime.strptime(x.get("collectionDate"), date_format)
-            )
-        except Exception as e:
-            # Here you can log the exception if needed
-            print(f"An error occurred: {e}")
-            # Optionally, re-raise the exception if you want it to propagate
-            raise
-        finally:
-            # This block ensures that the driver is closed regardless of an exception
-            if driver:
-                driver.quit()
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
         return data
