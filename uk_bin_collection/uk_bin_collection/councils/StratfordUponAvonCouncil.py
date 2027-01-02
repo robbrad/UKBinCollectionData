@@ -1,3 +1,5 @@
+import re
+
 import requests
 from bs4 import BeautifulSoup
 
@@ -7,6 +9,40 @@ from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataC
 CALENDAR_URL = (
     "https://www.stratford.gov.uk/waste-recycling/when-we-collect.cfm/part/calendar"
 )
+ADDRESS_URL = "https://api.stratford.gov.uk/v1/addresses/postcode/"
+
+
+def find_uprn(session: requests.Session, postcode: str, paon: str) -> str:
+    """The UPRN of a house, from the address search on the council's bin calendar page."""
+    response = session.get(
+        ADDRESS_URL + postcode.replace(" ", ""),
+        params={"national": "false", "includeNonPostal": "false"},
+        headers={
+            "Origin": "https://www.stratford.gov.uk",
+            "Referer": "https://www.stratford.gov.uk/",
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
+    addresses = [
+        (str(a["uprn"]), [line.strip() for line in a["fullAddress"].splitlines()])
+        for a in response.json().get("data") or []
+    ]
+    if not addresses:
+        raise ValueError(f"The council lists no addresses for {postcode}")
+
+    whole = [(uprn, " ".join(lines)) for uprn, lines in addresses]
+    if not matching_addresses(whole, paon, lambda a: a[1]):
+        # A named house has its number on the second line: "Rose Cottage", "8 High Street".
+        # A flat has its building's number there, which is not the flat's own.
+        named = [
+            (uprn, " ".join(lines[1:]))
+            for uprn, lines in addresses
+            if not re.search(r"\b(flat|apartment|unit|office)\b", lines[0], re.I)
+        ]
+        if matching_addresses(named, paon, lambda a: a[1]):
+            whole = named
+    return select_unique_address(whole, paon, lambda a: a[1])[0]
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -22,10 +58,11 @@ class CouncilClass(AbstractGetBinDataClass):
 
         user_uprn = kwargs.get("uprn")
         if not user_uprn:
-            raise ValueError(
-                "Stratford-on-Avon needs a UPRN. Find yours at "
-                "https://www.findmyaddress.co.uk/search"
-            )
+            postcode = kwargs.get("postcode")
+            paon = kwargs.get("paon") or kwargs.get("house_number")
+            check_postcode(postcode)
+            check_paon(paon)
+            user_uprn = find_uprn(session, postcode, str(paon).strip())
         check_uprn(user_uprn)
 
         response = session.post(
@@ -41,9 +78,7 @@ class CouncilClass(AbstractGetBinDataClass):
             timeout=30,
         )
         response.raise_for_status()
-        table = BeautifulSoup(response.text, "html.parser").find(
-            "table", class_="table"
-        )
+        table = BeautifulSoup(response.text, "html.parser").find("table", class_="table")
         if not table:
             raise ValueError(f"No bin calendar found for UPRN {user_uprn}")
 
