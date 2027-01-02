@@ -187,15 +187,8 @@ class CouncilClass(AbstractGetBinDataClass):
                     except AttributeError:
                         continue
 
-                    current_date = datetime.now()
+                    # The council gives the full date, so its year needs no adjusting
                     parsed_date = datetime.strptime(collection_date_string, "%d/%m/%Y")
-                    # Check if the parsed date is in the past and not today
-                    if parsed_date.date() < current_date.date():
-                        # If so, set the year to the next year
-                        parsed_date = parsed_date.replace(year=current_date.year + 1)
-                    else:
-                        # If not, set the year to the current year
-                        parsed_date = parsed_date.replace(year=current_date.year)
                     formatted_date = parsed_date.strftime("%d/%m/%Y")
                     contains_date(formatted_date)
 
