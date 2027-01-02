@@ -1,6 +1,3 @@
-import time
-
-
 from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
@@ -21,30 +18,21 @@ class CouncilClass(AbstractGetBinDataClass):
         bindata = {"bins": []}
 
         BASE_URL = "https://elmbridge-self.achieveservice.com"
-        INTIAL_URL = f"{BASE_URL}/service/Your_bin_collection_days"
+        INITIAL_URL = f"{BASE_URL}/service/Your_bin_collection_days"
         AUTH_URL = f"{BASE_URL}/authapi/isauthenticated"
-        AUTH_TEST = f"{BASE_URL}/apibroker/domain/elmbridge-self.achieveservice.com"
         API_URL = f"{BASE_URL}/apibroker/runLookup"
 
         self._session = AchieveFormsSession()
-        r = self._session.get(INTIAL_URL)
-        r.raise_for_status()
+        # The session loads the form's page itself, for the token that runLookup needs
         params: dict[str, str | int] = {
-            "uri": r.url,
+            "uri": INITIAL_URL,
             "hostname": "elmbridge-self.achieveservice.com",
             "withCredentials": "true",
         }
-        r = self._session.get(AUTH_URL, params=params)
+        r = self._session.get(AUTH_URL, params=params, timeout=30)
         r.raise_for_status()
         data = r.json()
         session_key = data["auth-session"]
-
-        params = {
-            "sid": session_key,
-            "_": int(datetime.now().timestamp() * 1000),
-        }
-        r = self._session.get(AUTH_TEST, params=params)
-        r.raise_for_status()
 
         params: dict[str, int | str] = {
             "id": "663b557cdaece",
@@ -63,19 +51,23 @@ class CouncilClass(AbstractGetBinDataClass):
                 }
             }
         }
-        r = self._session.post(API_URL, params=params, json=payload)
+        r = self._session.post(
+            API_URL, params=params, json=payload, timeout=30
+        )
         r.raise_for_status()
 
         data = r.json()
-        collections = list(r.json()["integration"]["transformed"]["rows_data"].values())
+        rows_data = data["integration"]["transformed"]["rows_data"]
+        if not rows_data:
+            raise ValueError("No collections found for this UPRN.")
+        collections = list(rows_data.values())
 
         for collection in collections:
             date = collection["Date"]
-            for service in [
-                collection["Service1"],
-                collection["Service2"],
-                collection["Service3"],
-            ]:
+            # Service1, Service2 and so on: one for each bin that is due that day
+            for field, service in collection.items():
+                if not field.startswith("Service"):
+                    continue
                 if not service:
                     continue
                 service = service.removesuffix(" Collection Service")
@@ -87,5 +79,8 @@ class CouncilClass(AbstractGetBinDataClass):
                     ).strftime("%d/%m/%Y"),
                 }
                 bindata["bins"].append(dict_data)
+
+        if not bindata["bins"]:
+            raise ValueError("No collections found for this UPRN.")
 
         return bindata
