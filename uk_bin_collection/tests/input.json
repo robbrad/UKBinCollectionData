@@ -2771,12 +2771,14 @@
     },
     "TunbridgeWellsCouncil": {
         "LAD24CD": "E07000116",
+        "house_number": "10",
+        "postcode": "TN4 9XZ",
         "skip_get_url": true,
         "uprn": "10090058289",
         "url": "https://tunbridgewells.gov.uk",
         "wiki_command_url_override": "https://tunbridgewells.gov.uk",
         "wiki_name": "Tunbridge Wells",
-        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find your UPRN."
+        "wiki_note": "Pass the postcode and the house number or name in their respective parameters. A UPRN also works. You can find it with [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "UttlesfordDistrictCouncil": {
         "LAD24CD": "E07000077",
