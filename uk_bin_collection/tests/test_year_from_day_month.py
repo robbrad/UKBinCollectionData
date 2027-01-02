@@ -56,11 +56,25 @@ def ceredigion(day, month):
 
 
 def neath_port_talbot(day, month):
-    html = (
+    pages = [
+        '<form action="/finder"><input id="PostCode" name="PostCode"></form>',
+        '<form action="/finder"><select id="Address" name="Address">'
+        '<option value="">Select address</option>'
+        '<option value="100">1, EXAMPLE STREET</option></select></form>',
         f'<div id="contentInner"><h2>Friday, {day.rstrip("stndrh")} {month}</h2>'
-        '<div><div class="bin-card-body"><a>Recycling</a><span>Weekly</span></div></div></div>'
-    )
-    return selenium_parse(NeathPortTalbotCouncil, html)
+        '<div><div class="bin-card-body"><a>Recycling</a><span>Weekly</span></div></div></div>',
+    ]
+    start, addresses, result = [MagicMock(text=html) for html in pages]
+    session = MagicMock(headers={})
+    session.get.return_value = start
+    session.post.side_effect = [addresses, result]
+    path = f"{COUNCILS}.NeathPortTalbotCouncil"
+    with patch(f"{path}.requests.Session", return_value=session), patch(
+        f"{path}.check_postcode"
+    ):
+        return NeathPortTalbotCouncil.CouncilClass().parse_data(
+            "", paon="1", postcode="AA1 1AA"
+        )
 
 
 @pytest.mark.parametrize("council", [west_suffolk, ceredigion, neath_port_talbot])
