@@ -1,104 +1,103 @@
+import json
+
+import requests
 from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.wait import WebDriverWait
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+PAGE_URL = "https://www.westlothian.gov.uk/article/31528/Bin-Collection-Calendar-Dates"
+POSTCODE_URL = "https://www.westlothian.gov.uk/apiserver/postcode"
 
-# import the wonderful Beautiful Soup and the URL grabber
+
+def address_label(address: dict) -> str:
+    lines = [address.get(f"line{n}") for n in range(1, 6)]
+    return ", ".join(line for line in lines if line)
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
-    Concrete classes have to implement all abstract operations of the
-    base class. They can also override some operations with a default
-    implementation.
+    West Lothian's bin calendar is a GOSS iCM form: a postcode search gives the
+    addresses, and sending the form with one of them leads to the page with the dates.
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            data = {"bins": []}
-            user_paon = kwargs.get("paon")
-            user_postcode = kwargs.get("postcode")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_paon(user_paon)
-            check_postcode(user_postcode)
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
+        user_postcode = kwargs.get("postcode")
+        check_paon(user_paon)
+        check_postcode(user_postcode)
 
-            # Create Selenium webdriver
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(
-                "https://www.westlothian.gov.uk/article/31528/Bin-Collection-Calendar-Dates"
+        session = requests.Session()
+        session.headers["User-Agent"] = (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
+        )
+
+        response = session.get(PAGE_URL, timeout=30)
+        response.raise_for_status()
+        form = BeautifulSoup(response.text, "html.parser").find(
+            "form", id="WLBINCOLLECTION_FORM"
+        )
+        if not form:
+            raise ValueError("West Lothian's bin calendar form is not on the page")
+        fields = {i["name"]: i.get("value", "") for i in form.select("input[name]")}
+
+        response = session.get(
+            POSTCODE_URL,
+            params={
+                "jsonrpc": json.dumps(
+                    {
+                        "id": 1,
+                        "method": "postcodeSearch",
+                        "params": {"provider": "EndPoint", "postcode": user_postcode},
+                    }
+                ),
+                # Without a callback the service answers 404
+                "callback": "addresses",
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        body = response.text.strip().removeprefix("addresses(").rstrip(";)")
+        addresses = json.loads(body).get("result") or []
+        address = select_unique_address(addresses, user_paon, address_label)
+
+        fields.update(
+            {
+                "WLBINCOLLECTION_VARIABLES": "e30=",  # {} in base64
+                "WLBINCOLLECTION_PAGE1_ADDRESSSTRING": address_label(address).replace(
+                    ", ", "\n"
+                ),
+                "WLBINCOLLECTION_PAGE1_UPRN": address["udprn"],
+                "WLBINCOLLECTION_PAGE1_ADDRESSLOOKUPPOSTCODE": user_postcode,
+                "WLBINCOLLECTION_PAGE1_ADDRESSLOOKUPADDRESS": str(
+                    addresses.index(address)
+                ),
+                "WLBINCOLLECTION_FORMACTION_NEXT": "WLBINCOLLECTION_PAGE1_NAVBUTTONS",
+            }
+        )
+        response = session.post(form["action"], data=fields, timeout=30)
+        response.raise_for_status()
+
+        data = {"bins": []}
+        soup = BeautifulSoup(response.text, "html.parser")
+        for collection in soup.find_all("div", class_="bin-collect"):
+            date_text = collection.find("span", class_="bin-collect__date").get_text(
+                strip=True
             )
-
-            # Close feedback banner
-            feedbackBanner = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, ".feedback__link--no"))
-            )
-            feedbackBanner.click()
-
-            # Wait for the postcode field to appear then populate it
-            inputElement_postcode = WebDriverWait(driver, 30).until(
-                EC.presence_of_element_located(
-                    (By.ID, "WLBINCOLLECTION_PAGE1_ADDRESSLOOKUPPOSTCODE")
-                )
-            )
-            inputElement_postcode.send_keys(user_postcode)
-
-            # Click search button
-            findAddress = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.ID, "WLBINCOLLECTION_PAGE1_ADDRESSLOOKUPSEARCH")
-                )
-            )
-            findAddress.click()
-
-            # Wait for the 'Select address' dropdown to appear and select option matching the house name/number
-            WebDriverWait(driver, 10).until(
-                EC.element_to_be_clickable(
-                    (
-                        By.XPATH,
-                        "//select[@id='WLBINCOLLECTION_PAGE1_ADDRESSLOOKUPADDRESS']//option[contains(., '"
-                        + user_paon
-                        + "')]",
-                    )
-                )
-            ).click()
-
-            # Wait for the collections table to appear
-            WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, ".bin-collections"))
-            )
-
-            soup = BeautifulSoup(driver.page_source, features="html.parser")
-
-            # Get collections
-            for collection in soup.find_all("div", {"class": "bin-collect"}):
-                dict_data = {
+            data["bins"].append(
+                {
                     "type": collection.find("h3").get_text(strip=True),
                     "collectionDate": datetime.strptime(
-                        remove_ordinal_indicator_from_date_string(
-                            collection.find(
-                                "span", {"class": "bin-collect__date"}
-                            ).get_text(strip=True)
-                        ),
+                        remove_ordinal_indicator_from_date_string(date_text),
                         "%A, %B %d %Y",
                     ).strftime(date_format),
                 }
-                data["bins"].append(dict_data)
-
-            data["bins"].sort(
-                key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
             )
-        except Exception as e:
-            # Here you can log the exception if needed
-            print(f"An error occurred: {e}")
-            # Optionally, re-raise the exception if you want it to propagate
-            raise
-        finally:
-            # This block ensures that the driver is closed regardless of an exception
-            if driver:
-                driver.quit()
+        if not data["bins"]:
+            raise ValueError("West Lothian listed no bin collections for this address")
+
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
         return data

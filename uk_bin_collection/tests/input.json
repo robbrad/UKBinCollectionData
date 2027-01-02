@@ -2948,7 +2948,6 @@
         "postcode": "EH52 5JE",
         "skip_get_url": true,
         "url": "https://www.westlothian.gov.uk/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "West Lothian",
         "wiki_note": "Provide your house name/number in the `house_number` parameter (wrapped in double quotes) and your postcode in the `postcode` parameter."
     },
