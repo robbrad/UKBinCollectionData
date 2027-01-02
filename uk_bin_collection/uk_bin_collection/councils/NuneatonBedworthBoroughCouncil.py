@@ -8,6 +8,77 @@ from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 
+def split_address(text):
+    """'49a Tomkinson Road' -> ((49, 'A'), 'Tomkinson Road'), 'Tomkinson Road' -> (None, 'Tomkinson Road')"""
+    text = (text or "").strip()
+    match = re.fullmatch(r"(\d+)\s?([A-Za-z]?)[\s,]+(.+)", text)
+    if match:
+        return (int(match[1]), match[2].upper()), match[3].strip()
+    if not text or text[0].isdigit():
+        raise ValueError("Give the street name, with the house number in front of it.")
+    return None, text
+
+
+def number_in_entry(entry, number):
+    """
+    Whether an entry like 'Tomkinson Road (21-261 Odds, 10-232 Evens)' covers a house number.
+    None if the entry names no numbers.
+    """
+    brackets = re.search(r"\((.*)\)", entry)
+    ranges, waiting = [], []
+    for part in (brackets[1] if brackets else "").split(","):
+        span = re.match(r"\s*(\d+)\s?([A-Z]?)\s*-\s*(\d+)\s?([A-Z]?)\b", part, re.I)
+        if span:
+            waiting.append(
+                ((int(span[1]), span[2].upper()), (int(span[3]), span[4].upper()))
+            )
+        side = re.search(r"\b(odd|even)s?\b", part, re.I)
+        if side:  # "60-86, 108-134 Evens": the word is for both
+            odd = side[1].lower() == "odd"
+            ranges += [(low, high, odd) for low, high in waiting]
+            waiting = []
+    ranges += [(low, high, None) for low, high in waiting]
+    if not ranges:
+        return None
+    return any(
+        low <= number <= high and odd in (None, number[0] % 2 == 1)
+        for low, high, odd in ranges
+    )
+
+
+def choose_entries(entries, number, street):
+    """
+    The council lists some streets in parts, by house number, and some names in both towns.
+        :param entries: name by url, as the council's street search returns them
+        :return: the urls that fit
+    """
+
+    def plain(name):
+        return " ".join(re.sub(r"[^\w\s]", "", name).lower().split())
+
+    wanted = plain(street)
+    named = {}
+    for url, entry in entries.items():
+        name = entry.split("(")[0]
+        if wanted in (plain(entry), plain(name), plain(name.split(",")[0])):
+            named[url] = entry
+    if not named:
+        raise ValueError(
+            f"No street matching '{street}' was found on the council's website."
+        )
+    if number is None:
+        return list(named)
+    covers = {url: number_in_entry(entry, number) for url, entry in named.items()}
+    urls = [url for url, covered in covers.items() if covered]
+    urls = urls or [url for url, covered in covers.items() if covered is None]
+    if not urls:
+        raise ValueError(
+            f"The council lists '{street}' by house number, and {number[0]}{number[1]} "
+            f"is in none of its parts: {'; '.join(named.values())}"
+        )
+    return urls
+
+
 class CouncilClass(AbstractGetBinDataClass):
     def parse_data(self, page: str, **kwargs) -> dict:
 
@@ -19,54 +90,43 @@ class CouncilClass(AbstractGetBinDataClass):
             "User-Agent": "Mozilla/5.0",
         }
 
-        street = urllib.parse.quote_plus(kwargs.get("paon"))
-        base_url = "https://www.nuneatonandbedworth.gov.uk/"
-        search_query = f"directory/search?directoryID=3&showInMap=&keywords={street}&search=Search+directory"
-
-        search_response = requests.get(base_url + search_query, headers=headers)
+        asked = kwargs.get("paon") or kwargs.get("house_number")
+        number, street = split_address(asked)
+        base_url = "https://www.nuneatonandbedworth.gov.uk"
+        search_response = requests.get(
+            f"{base_url}/directory/search?directoryID=3&showInMap=&keywords="
+            f"{urllib.parse.quote_plus(street)}&search=Search+directory",
+            headers=headers,
+            timeout=30,
+        )
 
         if search_response.status_code == 200:
             soup = BeautifulSoup(search_response.content, "html.parser")
-            street_link_tags = soup.find_all("a", class_="list__link")
-
-            street_name = kwargs.get("paon").strip().lower()
-            matches = [
-                tag for tag in street_link_tags if street_name in tag.text.lower()
-            ]
-            # "Newdigate Road" also matches "Newdigate Road East": an exact
-            # name wins, otherwise the user has to say which one they meant.
-            exact = [tag for tag in matches if tag.text.strip().lower() == street_name]
-            if len(exact) == 1:
-                matches = exact
-
-            if len(matches) == 1:
-                street_url = matches[0]["href"]
-                full_url = base_url.rstrip("/") + street_url
-                bin_data = self.get_bin_data(full_url)
-
-                for k, v in bin_data.items():
-                    for date in v:
-                        dict_data = {
-                            "type": k,
+            entries = {
+                urllib.parse.urljoin(base_url, tag["href"]): tag.text.strip()
+                for tag in soup.find_all("a", class_="list__link", href=True)
+                if "/directory-record/" in tag["href"]
+            }
+            urls = choose_entries(entries, number, street)
+            calendars = [self.get_bin_data(url) for url in urls]
+            if any(calendar != calendars[0] for calendar in calendars):
+                names = "; ".join(entries[url] for url in urls)
+                raise ValueError(
+                    f"More than one street matches '{asked}'; use the house number "
+                    f"and the full street name as the council shows it. Matches: {names}"
+                )
+            for bin_type, dates in calendars[0].items():
+                for date in dates:
+                    data["bins"].append(
+                        {
+                            "type": bin_type,
                             "collectionDate": datetime.strptime(
                                 date, "%Y-%m-%d"
                             ).strftime(date_format),
                         }
-                        data["bins"].append(dict_data)
+                    )
+            return data
 
-                return data
-
-            elif len(matches) > 1:
-                names = "; ".join(tag.text.strip() for tag in matches)
-                raise ValueError(
-                    f"More than one street matches '{kwargs.get('paon')}'; use the "
-                    f"full street name exactly as the council shows it. Matches: {names}"
-                )
-            else:
-                raise ValueError(
-                    f"No street matching '{kwargs.get('paon')}' was found on the "
-                    "council's website."
-                )
         else:
             raise ConnectionError(
                 f"Nuneaton and Bedworth street search failed "
@@ -83,7 +143,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "User-Agent": "Mozilla/5.0",
         }
 
-        bin_day_response = requests.get(url, headers=headers)
+        bin_day_response = requests.get(url, headers=headers, timeout=30)
 
         if bin_day_response.status_code == 200:
             soup = BeautifulSoup(bin_day_response.content, "html.parser")
