@@ -1,6 +1,5 @@
 """Unit tests for the Lancaster City Council scheduled-collections parser."""
 
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 from uk_bin_collection.uk_bin_collection.councils.LancasterCityCouncil import (
@@ -9,15 +8,19 @@ from uk_bin_collection.uk_bin_collection.councils.LancasterCityCouncil import (
 
 MODULE_PATH = "uk_bin_collection.uk_bin_collection.councils.LancasterCityCouncil"
 
-HOME_HTML = '<a href="https://lcc-wrp.whitespacews.com/mop.php?serviceID=A&seq=1">Go</a>'
-FORM_HTML = '<form action="https://lcc-wrp.whitespacews.com/mop.php?seq=2"></form>'
-ADDRESS_HTML = '<a href="mop.php?serviceID=A&seq=3&pIndex=1">1 Test Street</a>'
+# The portal's search for "1" finds "11" too
+ADDRESS_HTML = """
+<div id="property_list"><ul>
+  <li><a href="mop.php?serviceID=A&amp;seq=3&amp;pIndex=1">1, TEST STREET, LANCASTER</a></li>
+  <li><a href="mop.php?serviceID=A&amp;seq=3&amp;pIndex=2">11, TEST STREET, LANCASTER</a></li>
+</ul></div>
+"""
 
 
 def collection(date: str, service: str) -> str:
     """Return the portal markup for a single scheduled collection."""
     return f"""
-    <ul>
+    <ul class="displayinlineblock">
       <li><img src="img/{service}.png" alt="Collection Item" /></li>
       <li><p>{date}</p></li>
       <li><p>{service}</p></li>
@@ -34,14 +37,20 @@ def schedule_html(*items: tuple[str, str]) -> str:
 def parse_fixture(html: str):
     """Run the parser with the portal requests mocked to return the given schedule."""
     session = MagicMock()
-    session.get.side_effect = [
-        SimpleNamespace(text=HOME_HTML),
-        SimpleNamespace(text=FORM_HTML),
-        SimpleNamespace(text=html),
-    ]
-    session.post.return_value = SimpleNamespace(text=ADDRESS_HTML)
-    with patch(f"{MODULE_PATH}.requests.Session", return_value=session):
-        return CouncilClass().parse_data("", number="1", postcode="LA1 1RS")
+    session.post.return_value = MagicMock(text=ADDRESS_HTML)
+    session.get.return_value = MagicMock(text=html)
+    with (
+        patch(f"{MODULE_PATH}.requests.Session", return_value=session),
+        patch(f"{MODULE_PATH}.check_postcode"),
+    ):
+        result = CouncilClass().parse_data("", paon="1", postcode="LA1 1AA")
+
+    # The schedule is the one of number 1, not of the last address in the list
+    session.get.assert_called_once_with(
+        "https://lcc-wrp.whitespacews.com/mop.php?serviceID=A&seq=3&pIndex=1",
+        timeout=30,
+    )
+    return result
 
 
 def test_parse_data_keeps_recycling_streams_separate():
