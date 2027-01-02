@@ -1704,12 +1704,14 @@
     },
     "MidDevonCouncil": {
         "LAD24CD": "E07000042",
+        "house_number": "1",
+        "postcode": "EX16 6QX",
         "skip_get_url": true,
         "uprn": "200003997770",
         "url": "https://www.middevon.gov.uk",
         "wiki_command_url_override": "https://www.middevon.gov.uk",
         "wiki_name": "Mid Devon",
-        "wiki_note": "You will need to use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find the UPRN."
+        "wiki_note": "Pass the postcode and the house number or name, or the UPRN."
     },
     "MidSuffolkDistrictCouncil": {
         "LAD24CD": "E07000203",
