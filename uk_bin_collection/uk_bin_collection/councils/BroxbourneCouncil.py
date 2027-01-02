@@ -48,7 +48,19 @@ class CouncilClass(AbstractGetBinDataClass):
 
         form, fields = submit(fields)
         select = form.select_one("select[name]")
-        uprns = [o.get("value") for o in select.select("option")] if select else []
+        options = select.select("option") if select else []
+        # With nothing found, the list holds only "My address was not found"
+        uprns = [
+            option.get("value")
+            for option in options
+            if option.get("value") and "not found" not in option.get_text().lower()
+        ]
+        if not uprns:
+            raise ValueError(
+                f"Broxbourne's address lookup returned no addresses for postcode "
+                f"{user_postcode}. If the postcode is right, its own search is currently "
+                f"broken, so try again later."
+            )
         if str(user_uprn) not in uprns:
             raise ValueError(
                 f"No address with UPRN {user_uprn} in the list for {user_postcode}"
