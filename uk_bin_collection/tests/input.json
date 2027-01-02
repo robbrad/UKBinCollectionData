@@ -485,6 +485,8 @@
     },
     "CarmarthenshireCountyCouncil": {
         "LAD24CD": "W06000010",
+        "house_number": "78",
+        "postcode": "SA18 2BR",
         "skip_get_url": true,
         "uprn": "10004859302",
         "url": "https://www.carmarthenshire.gov.wales",
