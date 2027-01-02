@@ -1,9 +1,37 @@
-import urllib
+import re
 
+import requests
 from bs4 import BeautifulSoup
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+
+FLAT = re.compile(r"\b(flat|apartment|apt|unit|maisonette|annexe?|floor|studio|room)\b", re.I)
+
+
+def find_address(addresses: list, paon: str) -> tuple:
+    """
+    Pick the (text, link) of a house from addresses like "2, SOUTH ROAD, WOKING",
+    "HIGH TREES, 476, WOODHAM LANE, WOKING" or "166, FLAT ABOVE, HIGH ROAD, BYFLEET".
+    """
+    matches = matching_addresses(addresses, paon, label=lambda a: a[0])
+    if not matches and paon[:1].isdigit():
+        # The number of a house with a name comes after the name
+        matches = matching_addresses(
+            [a for a in addresses if not a[0][:1].isdigit()],
+            paon,
+            label=lambda a: a[0].partition(",")[2].strip(),
+        )
+    if len(matches) > 1 and not FLAT.search(paon):
+        # A bare house number is the house itself, not the flat above it
+        matches = [a for a in matches if not FLAT.search(a[0])] or matches
+    if len(matches) == 1:
+        return matches[0]
+    raise ValueError(
+        f"{len(matches)} addresses match '{paon}', one needed. Addresses found: "
+        + "; ".join(a[0] for a in (matches or addresses)[:10])
+    )
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -14,101 +42,73 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        requests.packages.urllib3.disable_warnings()
-        root_url = "https://asjwsw-wrpwokingmunicipal-live.whitespacews.com/"
-        # Get the house number and postcode from the commandline
-        user_paon = kwargs.get("paon")
+        user_paon = str(kwargs.get("paon") or kwargs.get("house_number") or "").strip()
         user_postcode = kwargs.get("postcode")
+        check_paon(user_paon)
         check_postcode(user_postcode)
+        # A full address may end in the postcode, the portal leaves that out
+        postcode = r"\s*".join(user_postcode.replace(" ", ""))
+        user_paon = re.sub(rf"[\s,]+{postcode}$", "", user_paon, flags=re.I)
 
-        # Start a new session for the form, and get the chosen URL from the commandline
+        root_url = "https://asjwsw-wrpwokingmunicipal-live.whitespacews.com/"
         session = requests.Session()
-        req = session.get(root_url)
-
-        # Parse the requested URL to get a link to the "View My Collections" portal with a unique service ID
-        start = BeautifulSoup(req.text, features="html.parser")
-        start.prettify()
-        base_link = start.select(
-            "#menu-content > div > div:nth-child(1) > p.govuk-body.govuk-\\!-margin-bottom-0.colorblue.lineheight15 > a"
-        )[0].attrs.get("href")
-
-        # We need to reorder the query parts from the unique URL, so split them up to make it easier
-        query_parts = urllib.parse.urlparse(base_link).query.split("&")
-        parts = base_link.split("?")
-        addr_link = (
-            parts[0] + "/mop.php?" + query_parts[1] + "&" + query_parts[0] + "&seq=2"
-        )
-
-        # Bring in some headers to emulate a browser, and put the UPRN and postcode into the form data.
-        # This is sent in a POST request, emulating browser behaviour.
-        headers = {
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-            "Accept-Language": "en-GB,en;q=0.9",
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Origin": "https://asjwsw-wrpwokingmunicipal-live.whitespacews.com",
-            "Pragma": "no-cache",
-            "Referer": "https://asjwsw-wrpwokingmunicipal-live.whitespacews.com/",
-            "Sec-Fetch-Dest": "document",
-            "Sec-Fetch-Mode": "navigate",
-            "Sec-Fetch-Site": "same-origin",
-            "Sec-Fetch-User": "?1",
-            "Upgrade-Insecure-Requests": "1",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36 OPR/98.0.0.0",
-            "sec-ch-ua": '"Chromium";v="112", "Not_A Brand";v="24", "Opera GX";v="98"',
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": '"Windows"',
-        }
-        data = {
-            "address_name_number": user_paon,
-            "address_street": "",
-            "street_town": "",
-            "address_postcode": user_postcode,
-        }
-        addr_page = session.post(addr_link, headers=headers, data=data)
-        addr = BeautifulSoup(addr_page.text, features="html.parser")
-        addr.prettify()
-
-        # This page should only have one address, but regardless, select the first one and make a request to load the
-        # calendar page.
-        cal_link = root_url + addr.select("#property_list > ul > li > a")[0].attrs.get(
-            "href"
-        )
-        cal_page = session.get(cal_link)
-
-        # Parse the calendar page
-        soup = BeautifulSoup(cal_page.text, features="html.parser")
-        soup.prettify()
-        data = {"bins": []}
-
-        # Each collection date/bin type pair is rendered as its own separate
-        # <ul> with this class, rather than one shared list - collect every
-        # one of them, not just the first, and pull the date+type out of
-        # each (ignoring the whitespace text nodes from splitting on \n).
-        pairs = []
-        for row in soup.find_all(
-            "ul",
+        session.headers.update(
             {
-                "class": "displayinlineblock justifycontentleft alignitemscenter margin0 padding0"
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+            }
+        )
+
+        # The search box takes only the number or the name, not the street
+        number = re.match(r"\d+\w*", user_paon)
+        search = number.group() if number else user_paon.split(",")[0]
+
+        # The portal starts a new session for an address search that has no "Track" ID
+        # yet, so there is no need to load its home page first (1 to 2 seconds).
+        response = session.post(
+            f"{root_url}mop.php",
+            params={"serviceID": "A", "seq": "2"},
+            data={
+                "address_name_number": search,
+                "address_street": "",
+                "street_town": "",
+                "address_postcode": user_postcode,
             },
-        ):
-            items = [i for i in row.text.split("\n") if i != ""]
-            pairs.extend(items[i : i + 2] for i in range(0, len(items), 2))
+            timeout=30,
+        )
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, features="html.parser")
 
-        # Loop through the paired bin dates and types
-        for pair in pairs:
-            # This isn't necessary, but better safe than sorry
-            collection_date = datetime.strptime(pair[0], date_format).strftime(
-                date_format
+        # The search finds "1" in "11" and "Flat 1" too, so pick the exact house
+        addresses = [
+            (link.get_text(" ", strip=True), link["href"])
+            for link in soup.select("#property_list a[href*='seq=3']")
+        ]
+        _, href = find_address(addresses, user_paon)
+
+        response = session.get(requests.compat.urljoin(root_url, href), timeout=30)
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, features="html.parser")
+
+        bindata = {"bins": []}
+        # Every collection is its own list: an icon, the date and the bin
+        for row in soup.select("#scheduled-collections ul.displayinlineblock"):
+            items = [li.get_text(strip=True) for li in row.find_all("li")]
+            bin_type = items[2]
+            if bin_type == "Batteries-small electricals-textiles":
+                bin_type = bin_type.replace("-", "/")
+            bindata["bins"].append(
+                {
+                    "type": bin_type,
+                    "collectionDate": datetime.strptime(
+                        items[1], date_format
+                    ).strftime(date_format),
+                }
             )
-            # Change the formatting of the purple bins to replace the hyphens with slashes
-            if pair[1] == "Batteries-small electricals-textiles":
-                bin_type = pair[1].replace("-", "/").strip()
-            else:
-                bin_type = pair[1]
 
-            # Add the data into the dictionary
-            data["bins"].append({"type": bin_type, "collectionDate": collection_date})
+        if not bindata["bins"]:
+            raise ValueError("No collections found for this address.")
 
-        return data
+        bindata["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
+        return bindata
