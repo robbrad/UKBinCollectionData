@@ -1096,7 +1096,6 @@
         "skip_get_url": true,
         "uprn": "100120479507",
         "url": "https://gloucester-self.achieveservice.com/service/Bins___Check_your_bin_day",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Gloucester",
         "wiki_note": "Pass the house number, postcode, and UPRN in their respective parameters. This parser requires a Selenium webdriver."
     },
