@@ -38,6 +38,7 @@ class CouncilClass(AbstractGetBinDataClass):
         collections = {
             (datetime.strptime(item["DATE"], "%Y-%m-%d"), item["BIN_TYPE"].strip())
             for item in schedule.get("COLLECTION") or []
+            if item.get("DATE") and (item.get("BIN_TYPE") or "").strip()
         }
         if not collections:
             raise ValueError("No collection data found")

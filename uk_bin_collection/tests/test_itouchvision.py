@@ -139,6 +139,21 @@ def test_test_valley_without_any_dates_is_an_error(schedule):
         run(TestValleyBoroughCouncil.CouncilClass, schedule=schedule, uprn="5555")
 
 
+def test_test_valley_skips_rows_without_a_date_or_bin():
+    schedule = {
+        "COLLECTION": [
+            {"BIN_TYPE": "GARDEN", "DATE": None},
+            {"BIN_TYPE": "GARDEN"},
+            {"BIN_TYPE": None, "DATE": "2026-12-14"},
+            {"BIN_TYPE": "REFUSE", "DATE": "2026-12-14"},
+        ]
+    }
+    result, _ = run(
+        TestValleyBoroughCouncil.CouncilClass, schedule=schedule, uprn="5555"
+    )
+    assert result["bins"] == [{"type": "REFUSE", "collectionDate": "14/12/2026"}]
+
+
 def test_test_valley_uses_portal_api_and_house_number():
     with patch.object(TestValleyBoroughCouncil, "ITouchVisionClient") as client_cls:
         client = client_cls.return_value
