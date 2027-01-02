@@ -1,5 +1,5 @@
 import time
-
+from concurrent.futures import ThreadPoolExecutor
 
 from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
@@ -52,17 +52,15 @@ class CouncilClass(AbstractGetBinDataClass):
             "645e14020c9cc",
         ]
 
-        rows_data = []
+        # One session serves every lookup: starting one takes longer than the lookup itself
+        s = AchieveFormsSession()
+        r = s.get(SESSION_URL, timeout=30)
+        r.raise_for_status()
+        sid = r.json()["auth-session"]
 
-        for id in ids:
-            s = AchieveFormsSession()
-            r = s.get(SESSION_URL)
-            r.raise_for_status()
-            session_data = r.json()
-            sid = session_data["auth-session"]
-
+        def run_lookup(lookup_id):
             params = {
-                "id": id,
+                "id": lookup_id,
                 "repeat_against": "",
                 "noRetry": "false",
                 "getOnlyTokens": "undefined",
@@ -72,15 +70,18 @@ class CouncilClass(AbstractGetBinDataClass):
                 "_": str(int(time.time() * 1000)),
                 "sid": sid,
             }
-            r = s.post(API_URL, json=payload, headers=headers, params=params)
+            r = s.post(
+                API_URL, json=payload, headers=headers, params=params, timeout=30
+            )
             r.raise_for_status()
-            data = r.json()
-            if data.get("status") == "error":
-                raise ValueError(
-                    "Mid Devon's lookup is not working at the moment: "
-                    f"{data.get('error', {}).get('message', 'unknown error')}"
-                )
-            rows_data = data["integration"]["transformed"]["rows_data"]
+            return r.json()["integration"]["transformed"]["rows_data"]
+
+        # The first lookup also fetches the form's token, which the others then share
+        results = [run_lookup(ids[0])]
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results.extend(executor.map(run_lookup, ids[1:]))
+
+        for rows_data in results:
             if isinstance(rows_data, dict):
                 date = datetime.strptime(rows_data["0"]["display"], "%d-%b-%y")
                 bin_types = (rows_data["0"]["CollectionItems"]).split(" and ")
@@ -91,6 +92,9 @@ class CouncilClass(AbstractGetBinDataClass):
                         "collectionDate": date.strftime(date_format),
                     }
                     bindata["bins"].append(dict_data)
+
+        if not bindata["bins"]:
+            raise ValueError("No collections found for this UPRN.")
 
         bindata["bins"].sort(
             key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
