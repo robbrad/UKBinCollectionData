@@ -1,153 +1,161 @@
-import time
-from bs4 import BeautifulSoup
-from datetime import datetime
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
+import html
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-
-def _date_values(html: str) -> list:
-    """Return (label, value) pairs for each "... bin next collection date" field."""
-    soup = BeautifulSoup(html, "html.parser")
-    pairs = []
-    for group in soup.find_all("div", class_="form-group"):
-        label = group.find("label")
-        value = group.find("div", class_="form-control-static")
-        if not label or not value:
-            continue
-        label_text = label.get_text().strip()
-        if "bin next collection date" in label_text.lower():
-            # Mendix renders the empty field as "&nbsp;" until data arrives
-            pairs.append((label_text, value.get_text().replace("\xa0", " ").strip()))
-    return pairs
+BASE_URL = "https://knowsleytransaction.mendixcloud.com"
+ENQUIRY = "OnlineServices.OS_vmBinCollectionEnquiry"
+REDIRECT_MICROFLOW = "Service_YouAreBeingRedirected.SUB_YouAreBeingRedirected"
+# The dates on the council's page, which labels them "Maroon bin next collection date"
+BINS = {"NextMaroon": "Maroon", "NextGrey": "Grey", "NextBlue": "Blue"}
 
 
-def _has_collection_dates(html: str) -> bool:
-    """True once Mendix has filled at least one bin date (not just the labels)."""
-    return any(value for _, value in _date_values(html))
+class MendixSession:
+    """
+    Makes the calls of Knowsley's bin collection page, a Mendix app.
+
+    The server keeps nothing about the enquiry, so each call sends along the
+    objects it works on, as the server last described them, and their changes.
+    """
+
+    def __init__(self):
+        self.session = requests.Session()
+        self.objects = {}
+        self.changes = {}
+
+    def get(self, path, **params):
+        response = self.session.get(f"{BASE_URL}/{path}", params=params, timeout=30)
+        response.raise_for_status()
+        return response.text
+
+    def call(self, guids=(), **body):
+        response = self.session.post(
+            f"{BASE_URL}/xas/",
+            json={
+                **body,
+                "changes": {g: self.changes[g] for g in guids if g in self.changes},
+                "objects": [self.objects[g] for g in guids],
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        result = response.json()
+        for item in result.get("objects", []):
+            self.objects[item["guid"]] = item
+        for guid, values in result.get("changes", {}).items():
+            self.changes.setdefault(guid, {}).update(values)
+        return result
+
+    def run_button(self, page, caption, parameter, guid, guids):
+        """Press a button. Its id changes with every release of the app, so look it up."""
+        button = re.search(
+            rf'"value":"{re.escape(caption)}".*?"operationId":"([^"]+)"', page, re.S
+        )
+        if not button:
+            raise ValueError(f"Knowsley's page has no '{caption}' button any more")
+        return self.call(
+            guids,
+            action="runtimeOperation",
+            operationId=button[1],
+            params={parameter: {"guid": guid}},
+            validationGuids=[],
+        )
 
 
-def _parse_bin_info(html: str) -> dict:
-    bindata = {"bins": []}
-    for label_text, value_text in _date_values(html):
-        bin_type = label_text.split(" bin")[0]
-        try:
-            collection_date = datetime.strptime(value_text, "%A %d/%m/%Y").strftime(
-                "%d/%m/%Y"
-            )
-        except ValueError:
-            continue
-        bindata["bins"].append({"type": bin_type, "collectionDate": collection_date})
-
-    bindata["bins"].sort(
-        key=lambda x: datetime.strptime(x["collectionDate"], "%d/%m/%Y")
-    )
-    return bindata
+def _opened_form(result: dict) -> dict:
+    for instruction in result.get("instructions", []):
+        if instruction["type"] == "open_form":
+            return instruction["args"]
+    raise ValueError("Knowsley's site did not open its bin collection page")
 
 
 class CouncilClass(AbstractGetBinDataClass):
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            bindata = {"bins": []}
-            user_paon = kwargs.get("paon")
-            user_postcode = kwargs.get("postcode")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
+        user_postcode = kwargs.get("postcode")
+        check_paon(user_paon)
+        check_postcode(user_postcode)
 
-            check_paon(user_paon)
-            check_postcode(user_postcode)
+        app = MendixSession()
+        app.get("link/youarebeingredirected", target="bincollectioninformation")
+        start = app.call(
+            action="get_session_data",
+            params={
+                "hybrid": False,
+                "offline": False,
+                "referrer": None,
+                "profile": "",
+                "timezoneoffset": 0,
+                "timezoneId": "UTC",
+                "preferredLanguages": ["en-GB", "en"],
+                "version": 2,
+            },
+        )
+        app.session.headers["X-Csrf-Token"] = start["csrftoken"]
 
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.set_window_size(1920, 1080)  # 👈 ensure full viewport
-
-            driver.get(
-                "https://www.knowsley.gov.uk/bins-waste-and-recycling/your-household-bins/putting-your-bins-out"
+        # The site opens on a "you are being redirected" page that waits five
+        # seconds before it makes this call
+        (redirect,) = _opened_form(start)["FormParameters"].values()
+        form = _opened_form(
+            app.call(
+                [redirect],
+                action="executeaction",
+                params={
+                    "actionname": REDIRECT_MICROFLOW,
+                    "applyto": "selection",
+                    "guids": [redirect],
+                },
+                context=[],
             )
+        )
+        (enquiry,) = form["FormParameters"].values()
+        form_page = html.unescape(
+            app.get(f"pages/en_US/{form['FormPath']}", **{start["cachebust"]: ""})
+        )
 
-            # Dismiss cookie popup if it exists
-            try:
-                accept_cookies = WebDriverWait(driver, 10).until(
-                    EC.element_to_be_clickable(
-                        (
-                            By.XPATH,
-                            "//a[contains(@class, 'agree-button') and contains(text(), 'Accept all cookies')]",
-                        )
-                    )
+        app.changes.setdefault(enquiry, {})["EnquiryPostcodeOrStreetName"] = {
+            "value": user_postcode
+        }
+        found = app.run_button(
+            form_page, "Search for address", "OS_MissedBinEnquiry", enquiry, [enquiry]
+        )
+        address = select_unique_address(
+            [
+                (values["FullAddress"]["value"], guid)
+                for guid, values in found["changes"].items()
+                if "FullAddress" in values
+            ],
+            user_paon,
+            label=lambda option: option[0],
+        )
+        app.run_button(
+            form_page,
+            "Choose this address",
+            "Generic_Address",
+            address[1],
+            [enquiry, address[1]],
+        )
+
+        result = app.changes[enquiry]
+        if (result.get("EnquiryAddress") or {}).get("value") != address[0]:
+            raise ValueError(f"Knowsley's site gave no answer for {address[0]}")
+
+        bindata = {"bins": []}
+        for field, bin_type in BINS.items():
+            value = (result.get(field) or {}).get("value")
+            if value:
+                # Example: "Monday 11/01/2027"
+                collection_date = datetime.strptime(value.strip(), "%A %d/%m/%Y")
+                bindata["bins"].append(
+                    {
+                        "type": bin_type,
+                        "collectionDate": collection_date.strftime(date_format),
+                    }
                 )
-                accept_cookies.click()
-                time.sleep(1)
-            except:
-                pass  # Cookie popup not shown
+        if not bindata["bins"]:
+            raise ValueError(f"No collection dates found for {address[0]}")
 
-            # Step 1: Click "Search by postcode"
-            search_btn = WebDriverWait(driver, 60).until(
-                EC.element_to_be_clickable(
-                    (
-                        By.XPATH,
-                        "//a[contains(text(), 'Search by postcode to find out when your bins are emptied')]",
-                    )
-                )
-            )
-            search_btn.send_keys(Keys.RETURN)
-
-            # Step 2: Enter postcode
-            postcode_box = WebDriverWait(driver, 60).until(
-                EC.presence_of_element_located(
-                    (
-                        By.XPATH,
-                        "//label[contains(text(), 'Please enter the post code')]/following-sibling::input",
-                    )
-                )
-            )
-            postcode_box.send_keys(user_postcode)
-
-            postcode_search_btn = WebDriverWait(driver, 60).until(
-                EC.element_to_be_clickable(
-                    (
-                        By.XPATH,
-                        "//label[contains(text(), 'Please enter the post code')]/parent::div/following-sibling::button",
-                    )
-                )
-            )
-            postcode_search_btn.send_keys(Keys.RETURN)
-
-            # Step 3: Select address from results
-            address_selection_button = WebDriverWait(driver, 60).until(
-                EC.element_to_be_clickable(
-                    (
-                        By.XPATH,
-                        f"//span[contains(text(), '{user_paon}')]/ancestor::li//button",
-                    )
-                )
-            )
-            address_selection_button.send_keys(Keys.RETURN)
-
-            # Step 4: Wait until the bin dates are populated. The labels
-            # ("Maroon bin next collection date" etc.) are rendered with empty
-            # "&nbsp;" values before Mendix loads the data, so waiting for the
-            # labels alone parsed an empty form and returned no bins.
-            WebDriverWait(driver, 60).until(
-                lambda d: _has_collection_dates(d.page_source)
-            )
-
-            bin_info_container = driver.find_element(
-                By.XPATH,
-                "//label[contains(text(), 'collection')]/ancestor::div[contains(@class, 'mx-dataview-content')]",
-            )
-
-            bindata = _parse_bin_info(bin_info_container.get_attribute("innerHTML"))
-
-        except Exception as e:
-            print(f"An error occurred: {e}")
-            raise
-        finally:
-            if driver:
-                driver.quit()
-
+        bindata["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
         return bindata
