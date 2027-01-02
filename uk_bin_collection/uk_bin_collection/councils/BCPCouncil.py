@@ -15,7 +15,7 @@ BINS_URL = "https://ad232018f343eafa9c78cb1945b326.aa.environment.api.powerplatf
 
 def without_name(address: str) -> str:
     """'SANDPIPER, 1B, HARBOUR VIEW ROAD' -> '1B, HARBOUR VIEW ROAD'"""
-    return re.sub(r"^(?:[^\d,]+,\s*)+(?=\d)", "", address)
+    return re.sub(r"^(?:[^\d,]+,)+\s*(?=\d)", "", address)
 
 
 def choose_address(addresses: list, wanted: str) -> tuple:
