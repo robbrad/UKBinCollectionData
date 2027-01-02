@@ -1,15 +1,22 @@
-import time
-from datetime import datetime
-
-from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import Select
-from selenium.webdriver.support.wait import WebDriverWait
-
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
+
+BASE_URL = "https://my.maidstone.gov.uk"
+PAGE_URL = f"{BASE_URL}/service/Find-your-bin-day"
+ADDRESS_LOOKUP = "5a0032c96c6cf"
+COLLECTIONS_LOOKUP = "654b7b6478deb"
+
+# The panels of the council's page, in its order: field prefix and heading
+SERVICES = [
+    ("DomesticResidual", "General waste"),
+    ("DomesticFood", "Food waste"),
+    ("DomesticRecycling", "Recycling"),
+    ("GardenWaste", "Garden Waste"),
+    ("CommunalResidual", "General waste"),
+    ("CommunalFood", "Food waste"),
+    ("CommunalRecycling", "Recycling"),
+]
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -20,92 +27,90 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            page = "https://my.maidstone.gov.uk/service/Find-your-bin-day"
-            bin_data = {"bins": []}
-            user_paon = kwargs.get("paon")
-            user_postcode = kwargs.get("postcode")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_postcode(user_postcode)
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
+        user_postcode = kwargs.get("postcode")
+        check_paon(user_paon)
+        check_postcode(user_postcode)
 
-            # Create Selenium webdriver
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(page)
+        session = AchieveFormsSession(page_url=PAGE_URL)
+        response = session.get(
+            f"{BASE_URL}/authapi/isauthenticated",
+            params={
+                "uri": PAGE_URL,
+                "hostname": "my.maidstone.gov.uk",
+                "withCredentials": "true",
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        sid = response.json()["auth-session"]
 
-            iframe_presense = WebDriverWait(driver, 30).until(
-                EC.presence_of_element_located((By.ID, "fillform-frame-1"))
+        def lookup(lookup_id, **fields):
+            response = session.post(
+                f"{BASE_URL}/apibroker/runLookup",
+                params={
+                    "id": lookup_id,
+                    "repeat_against": "",
+                    "noRetry": "true",
+                    "getOnlyTokens": "undefined",
+                    "log_id": "",
+                    "app_name": "AF-Renderer::Self",
+                    "sid": sid,
+                },
+                json={
+                    "formValues": {
+                        "Lookup": {k: {"value": v} for k, v in fields.items()}
+                    }
+                },
+                timeout=30,
             )
-            driver.switch_to.frame(iframe_presense)
+            response.raise_for_status()
+            rows = response.json()["integration"]["transformed"]["rows_data"]
+            return list(rows.values()) if isinstance(rows, dict) else []
 
-            wait = WebDriverWait(driver, 60)
+        address = select_unique_address(
+            lookup(ADDRESS_LOOKUP, postcode=user_postcode),
+            user_paon,
+            label=lambda row: row["display"],
+        )
+        uprn = address["name"]
 
-            # Postal code input
-            inputElement_postcodesearch = wait.until(
-                EC.element_to_be_clickable((By.NAME, "postcode"))
+        rows = lookup(
+            COLLECTIONS_LOOKUP,
+            postcode=user_postcode,
+            AddressData=uprn,
+            AddressUPRN=uprn,
+            IsCollectable="Y",
+        )
+        if not rows or rows[0].get("Collectable") != "Y":
+            raise ValueError(f"No collections found for {address['display'].strip()}")
+        services = rows[0]
+
+        data = {"bins": []}
+        for prefix, heading in SERVICES:
+            next_date = services.get(f"{prefix}_NextCollectionDateMM")
+            if services.get(f"{prefix}_Active") != "Y" or not next_date:
+                continue
+            # Like the council's page, only show garden waste to subscribers
+            if (
+                prefix == "GardenWaste"
+                and services.get("GardenWaste_LiveSubscriptions") != "Y"
+            ):
+                continue
+            day = services.get(f"{prefix}_NextCollectionOriginalDateDay") or ""
+            data["bins"].append(
+                {
+                    "type": f"{heading} on {day}s",
+                    "collectionDate": datetime.strptime(
+                        next_date, "%d/%m/%Y"
+                    ).strftime(date_format),
+                }
             )
-            inputElement_postcodesearch.send_keys(user_postcode)
 
-            time.sleep(5)
+        if not data["bins"]:
+            raise ValueError(f"No collections found for {address['display'].strip()}")
 
-            inputElement_postcodesearch.send_keys(Keys.TAB + Keys.DOWN)
-
-            dropdown = wait.until(
-                EC.element_to_be_clickable(
-                    (By.XPATH, f"//div[contains(text(), ' {user_paon}')]")
-                )
-            )
-            dropdown.click()
-
-            # This website is horrible!
-            WebDriverWait(driver, 20).until(
-                EC.text_to_be_present_in_element(
-                    (By.CSS_SELECTOR, "div.col-collection-panel"), "Next collection"
-                )
-            )
-
-            # Even then it can still be adding data to the page...
-            time.sleep(5)
-
-            # Scraping via Selenium rather than BeautifulSoup, to ensure eveything's loaded
-            collection_panels = driver.find_elements(
-                By.CSS_SELECTOR, "div.col-collection-panel"
-            )
-
-            for panel in collection_panels:
-                try:
-                    # Get bin type (e.g., General waste, Food waste)
-                    bin_type = panel.find_element(
-                        By.CSS_SELECTOR, "h3.collectionDataHeader"
-                    ).text.strip()
-                    # Get next collection date
-                    lines = panel.find_elements(By.CSS_SELECTOR, "ul li")
-                    for line in lines:
-                        if "Next collection" in line.text:
-                            date_str = (
-                                line.text.split("Next collection")[1]
-                                .strip(": ")
-                                .strip()
-                            )
-                            bin_date = datetime.strptime(date_str, "%d/%m/%Y")
-                            bin_data["bins"].append(
-                                {
-                                    "type": bin_type,
-                                    "collectionDate": bin_date.strftime(date_format),
-                                }
-                            )
-                except Exception as inner_e:
-                    print(f"Skipping one panel due to error: {inner_e}")
-
-        except Exception as e:
-            # Here you can log the exception if needed
-            print(f"An error occurred: {e}")
-            # Optionally, re-raise the exception if you want it to propagate
-            raise
-        finally:
-            # This block ensures that the driver is closed regardless of an exception
-            if driver:
-                driver.quit()
-        return bin_data
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
+        return data
