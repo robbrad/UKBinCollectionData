@@ -1,3 +1,5 @@
+from collections import Counter
+
 import requests
 from bs4 import BeautifulSoup
 
@@ -48,6 +50,11 @@ q1p8oZFA+OBcz3FYWpDIe5j0NWKlw9hXsTyPY/HeZUV59akskSOSRSmDfe8wJDPX
 """
 FLINTSHIRE_URL = "https://digital.flintshire.gov.uk"
 REQUEST_TIMEOUT = 30
+# The bin day lookup keeps showing the usual dates over Christmas: the changed ones are here
+CHRISTMAS_URL = (
+    "https://www.flintshire.gov.uk/en/Resident/Contact-Us/"
+    "Christmas-and-New-Year-Opening-Times.aspx"
+)
 
 
 def flintshire_session() -> requests.Session:
@@ -56,6 +63,110 @@ def flintshire_session() -> requests.Session:
         FLINTSHIRE_URL, IntermediateCertificateAdapter(SECTIGO_OV_R36_INTERMEDIATE)
     )
     return session
+
+
+def address_labels(row: dict) -> list:
+    """The ways to write one address from the council list."""
+    full = row["FULLADD"]
+    labels = [full]
+    # A named house with a number is listed as "Name,6, Street": also match from the number
+    house = row.get("HOUSENUMBER") or ""
+    name, _, number = house.rpartition(",")
+    if name and number.strip()[:1].isdigit():
+        labels.append(full.replace(house, number.strip(), 1))
+    return labels
+
+
+def find_uprn(session: requests.Session, postcode: str, paon: str) -> str:
+    """Find the UPRN of one home with the address search of the bin day page."""
+    # A search by postcode alone leaves homes out of a long list without saying so
+    response = session.get(
+        f"{FLINTSHIRE_URL}/FCC_BinDay/Home/FindAddresses",
+        params={"part": paon, "pcode": postcode},
+        timeout=REQUEST_TIMEOUT,
+    )
+    # The search answers with this server error when it finds nothing
+    if response.status_code == 500 and "Parameter name: source" in response.text:
+        raise ValueError(f"No address '{paon}' found in {postcode}")
+    response.raise_for_status()
+
+    # The search also returns postcodes that only start with the one asked for
+    wanted_postcode = postcode.replace(" ", "").upper()
+    rows = [
+        row
+        for row in response.json()
+        if (row.get("POSTCODE") or "").replace(" ", "").upper() == wanted_postcode
+    ]
+
+    # Every home is listed twice, in English and in Welsh, with the same UPRN
+    matches = {
+        row["UNIQUEIDENTIFIER"]: row["FULLADD"]
+        for row in rows
+        if matching_addresses(address_labels(row), paon)
+    }
+    if not matches:
+        raise ValueError(f"No address starting with '{paon}' found in {postcode}")
+    if len(matches) > 1:
+        raise ValueError(
+            f"'{paon}' matches {len(matches)} addresses, so give more of the address: "
+            + "; ".join(list(matches.values())[:10])
+        )
+    return next(iter(matches))
+
+
+def read_day(text: str, today: datetime):
+    """Read "Friday 25 December": the weekday tells which year it is. None if no year fits."""
+    words = " ".join(text.split())
+    for year in (today.year, today.year + 1, today.year - 1):
+        try:
+            day = datetime.strptime(f"{words} {year}", "%A %d %B %Y")
+        except ValueError:
+            continue
+        # strptime accepts a weekday that does not belong to the date
+        if day.strftime("%A").lower() == words.split()[0].lower():
+            if abs((day - today).days) <= 180:
+                return day
+    return None
+
+
+def read_christmas_changes(html: str, today: datetime) -> dict:
+    """{usual day: changed day} from the table on the Christmas page."""
+    changes = {}
+    for table in BeautifulSoup(html, "html.parser").find_all("table"):
+        if "collections fall on" not in table.get_text(" ", strip=True).lower():
+            continue
+        for row in table.find_all("tr"):
+            cells = [cell.get_text(" ", strip=True) for cell in row.find_all("td")]
+            if len(cells) != 2:
+                continue
+            usual, changed = (read_day(cell, today) for cell in cells)
+            if usual and changed and abs((changed - usual).days) <= 14:
+                changes[usual] = changed
+    return changes
+
+
+def apply_christmas_changes(bins: list) -> None:
+    """Move the collections that the council changed over Christmas and New Year."""
+    days = [datetime.strptime(item["collectionDate"], date_format) for item in bins]
+    if not any(
+        (day.month == 12 and day.day >= 20) or (day.month == 1 and day.day <= 15)
+        for day in days
+    ):
+        return
+    response = requests.get(CHRISTMAS_URL, timeout=REQUEST_TIMEOUT)
+    if response.status_code == 404:  # taken down outside the season
+        return
+    response.raise_for_status()
+    changes = read_christmas_changes(response.text, datetime.now())
+
+    # Only move a date on the usual weekday: any other one has been changed already
+    weekdays = {}
+    for item, day in zip(bins, days):
+        weekdays.setdefault(item["type"], Counter())[day.weekday()] += 1
+    for item, day in zip(bins, days):
+        usual_weekday = weekdays[item["type"]].most_common(1)[0][0]
+        if day in changes and day.weekday() == usual_weekday:
+            item["collectionDate"] = changes[day].strftime(date_format)
 
 
 # import the wonderful Beautiful Soup and the URL grabber
@@ -68,14 +179,25 @@ class CouncilClass(AbstractGetBinDataClass):
 
     def parse_data(self, page: str, **kwargs) -> dict:
 
+        session = flintshire_session()
         user_uprn = kwargs.get("uprn")
+        if not user_uprn:
+            user_postcode = (kwargs.get("postcode") or "").strip()
+            user_paon = str(
+                kwargs.get("paon") or kwargs.get("house_number") or ""
+            ).strip()
+            if not user_postcode or not user_paon:
+                raise ValueError(
+                    "Give a UPRN, or a postcode and a house number or name."
+                )
+            user_uprn = find_uprn(session, user_postcode, user_paon)
         check_uprn(user_uprn)
         bindata = {"bins": []}
 
         URI = f"{FLINTSHIRE_URL}/FCC_BinDay/Home/Details2/{user_uprn}"
 
         # Make the GET request
-        response = flintshire_session().get(URI, timeout=REQUEST_TIMEOUT)
+        response = session.get(URI, timeout=REQUEST_TIMEOUT)
         response.raise_for_status()
 
         # Parse the HTML content
@@ -111,6 +233,10 @@ class CouncilClass(AbstractGetBinDataClass):
                 }
                 bindata["bins"].append(dict_data)
 
+        if not bindata["bins"]:
+            raise ValueError("No collection dates found for this address.")
+
+        apply_christmas_changes(bindata["bins"])
         bindata["bins"].sort(
             key=lambda x: datetime.strptime(x.get("collectionDate"), "%d/%m/%Y")
         )
