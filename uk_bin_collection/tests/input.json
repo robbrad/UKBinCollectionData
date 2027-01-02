@@ -1454,11 +1454,12 @@
     },
     "LeedsCityCouncil": {
         "LAD24CD": "E08000035",
+        "house_number": "1",
+        "postcode": "LS6 2SE",
         "skip_get_url": true,
-        "uprn": "72506983",
         "url": "https://www.leeds.gov.uk/residents/bins-and-recycling/check-your-bin-day",
         "wiki_name": "Leeds",
-        "wiki_note": "Pass the UPRN."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If no address matches, or several with different collections, the error lists them. A UPRN is still accepted."
     },
     "LeicesterCityCouncil": {
         "LAD24CD": "E06000016",
