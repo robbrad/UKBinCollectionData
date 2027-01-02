@@ -2730,7 +2730,6 @@
         "skip_get_url": true,
         "uprn": "10000016984",
         "url": "https://www.torbay.gov.uk/recycling/bin-collections/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Torbay",
         "wiki_note": "Provide your UPRN. Use [FindMyAddress](https://www.findmyaddress.co.uk/search) to find it."
     },
