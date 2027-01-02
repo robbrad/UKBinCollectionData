@@ -1,5 +1,6 @@
 """Sites that print day and month only must get the year nearest to today."""
 
+import json
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -15,13 +16,10 @@ COUNCILS = "uk_bin_collection.uk_bin_collection.councils"
 
 
 def west_suffolk(day, month):
+    result = {"Bin_collection_days": {"Black__Bins": f"Friday {day} {month}  "}}
     response = MagicMock()
-    response.text = f"""
-    <body><div class="atPanelContent">
-      <h4>Bin collection days</h4>
-      <div class="atPanelData"><strong>Black Bins:</strong> Friday {day} {month}</div>
-    </div></body>
-    """
+    response.text = json.dumps([{"Results": result}])
+    response.json.return_value = json.loads(response.text)
     with patch(f"{COUNCILS}.WestSuffolkCouncil.requests.get", return_value=response):
         return WestSuffolkCouncil.CouncilClass().parse_data("", uprn="1")
 
