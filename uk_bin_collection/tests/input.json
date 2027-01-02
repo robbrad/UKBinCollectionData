@@ -890,12 +890,13 @@
     },
     "EastSuffolkCouncil": {
         "LAD24CD": "E07000244",
+        "house_number": "5",
         "postcode": "IP11 9FJ",
         "skip_get_url": true,
         "uprn": "10093544720",
         "url": "https://my.eastsuffolk.gov.uk/service/Bin_collection_dates_finder",
         "wiki_name": "East Suffolk",
-        "wiki_note": "To get the UPRN, you can use [FindMyAddress](https://www.findmyaddress.co.uk/search). This parser requires a Selenium webdriver."
+        "wiki_note": "Pass the postcode and the house number or name in their respective parameters. A UPRN also works. You can find it with [FindMyAddress](https://www.findmyaddress.co.uk/search)."
     },
     "EastbourneBoroughCouncil": {
         "LAD24CD": "E07000061",
