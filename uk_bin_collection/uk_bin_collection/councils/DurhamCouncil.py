@@ -32,45 +32,30 @@ class CouncilClass(AbstractGetBinDataClass):
         Args:
             page: Unused. Required by the abstract base class signature
                 but ignored here — see class docstring.
-            **kwargs: Must contain `uprn` (Unique Property Reference
-                Number) identifying the property to look up.
+            **kwargs: `uprn` (Unique Property Reference Number), or
+                `postcode` and `paon` (house number or name) to find it
+                with the council's own address search.
 
         Returns:
             A dict in the project's standard schema:
             ``{"bins": [{"type": str, "collectionDate": str}, ...]}``
-            where `collectionDate` is formatted per `common.date_format`
-            and only the next upcoming collection per bin type is
-            included.
+            where `collectionDate` is formatted per `common.date_format`,
+            with every upcoming collection in the council's calendar.
 
         Raises:
             ValueError: If the JSON-RPC endpoint returns an error
-                response or an unexpected payload shape.
+                response or an unexpected payload shape, if no single
+                address matches, or if nothing is upcoming.
         """
         uprn = kwargs.get("uprn")
+        if not uprn:
+            uprn = self._find_uprn(
+                kwargs.get("postcode"),
+                kwargs.get("paon") or kwargs.get("house_number"),
+            )
         check_uprn(uprn)
 
-        response = requests.post(
-            "https://www.durham.gov.uk/apiserver/ajaxlibrary/",
-            json={
-                "jsonrpc": "2.0",
-                "method": "durham.Localities.GetBartecCalendar",
-                "params": {"uprn": uprn},
-                "id": "21",
-                "name": "V2 AJAX End Point Library Worker",
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        payload = response.json()
-        if "error" in payload:
-            raise ValueError(f"Durham JSON-RPC error: {payload['error']}")
-        xml_string = payload.get("result")
-        if not isinstance(xml_string, str):
-            raise ValueError("Unexpected Durham JSON-RPC response: missing result")
-
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", XMLParsedAsHTMLWarning)
-            soup = BeautifulSoup(xml_string, "html.parser")
+        soup = self._call("GetBartecCalendar", {"uprn": str(uprn)})
 
         today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -82,7 +67,8 @@ class CouncilClass(AbstractGetBinDataClass):
             r"(?:Empty\s+Bin\s+)?(.+?)(?:\s+\d+\s*[Ll])?"
         )
 
-        next_dates = {}
+        # The calendar can list the same job twice
+        collections = set()
         for job in soup.find_all("job"):
             name_tag = job.find("name")
             start_tag = job.find("scheduledstart")
@@ -110,14 +96,58 @@ class CouncilClass(AbstractGetBinDataClass):
 
             if scheduled < today:
                 continue
-            if label not in next_dates or scheduled < next_dates[label]:
-                next_dates[label] = scheduled
+            collections.add((scheduled, label))
+
+        if not collections:
+            raise ValueError(f"Durham has no upcoming collections for UPRN {uprn}")
 
         data = {"bins": []}
-        for bin_type, collection_date in next_dates.items():
+        for collection_date, bin_type in sorted(collections):
             data["bins"].append({
                 "type": bin_type,
                 "collectionDate": collection_date.strftime(date_format),
             })
 
         return data
+
+    @staticmethod
+    def _call(method: str, params: dict) -> BeautifulSoup:
+        """Call one of the page's JSON-RPC methods and parse its XML result."""
+        response = requests.post(
+            "https://www.durham.gov.uk/apiserver/ajaxlibrary/",
+            json={
+                "jsonrpc": "2.0",
+                "method": f"durham.Localities.{method}",
+                "params": params,
+                "id": "21",
+                "name": "V2 AJAX End Point Library Worker",
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        payload = response.json()
+        if "error" in payload:
+            raise ValueError(f"Durham JSON-RPC error: {payload['error']}")
+        xml_string = payload.get("result")
+        if not isinstance(xml_string, str):
+            raise ValueError("Unexpected Durham JSON-RPC response: missing result")
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", XMLParsedAsHTMLWarning)
+            return BeautifulSoup(xml_string, "html.parser")
+
+    def _find_uprn(self, postcode: str, paon: str) -> str:
+        """The UPRN of a house, from the address search of the council's page."""
+        check_postcode(postcode)
+        check_paon(paon)
+        # html.parser lowercases the tag names
+        addresses = [
+            (row.uprn.get_text(strip=True), row.formatted_address.get_text(strip=True))
+            for row in self._call(
+                "PostcodeLookup", {"postcode": postcode}
+            ).find_all("searchresults")
+            if row.uprn and row.formatted_address
+        ]
+        if not addresses:
+            raise ValueError(f"No addresses were found for {postcode}")
+        return select_unique_address(addresses, paon, label=lambda a: a[1])[0]
