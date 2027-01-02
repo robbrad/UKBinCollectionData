@@ -44,7 +44,11 @@ def parse(council, weeks: list, now: real_datetime) -> list:
 
 
 def vale(rubbish: str, recycling: str, now: real_datetime) -> list:
-    weeks = [day(recycling, RECYCLING), day(rubbish, REFUSE)]
+    """The two fortnightly bins only, to follow each one's dates on its own."""
+    weeks = [
+        day(recycling, ["Recycling"]),
+        day(rubbish, ["Non-recyclable refuse waste"]),
+    ]
     return parse(ValeofWhiteHorseCouncil, weeks, now)
 
 
@@ -61,6 +65,23 @@ def test_south_oxfordshire_keeps_its_sensor_names():
         ("Food bin", "09/02/2027"),
         ("Grey bin", "09/02/2027"),
         ("Small electrical items", "09/02/2027"),
+    ]
+
+
+def test_vale_lists_every_type_but_bulky_waste_which_has_to_be_booked():
+    weeks = [
+        day("02/02/2027", RECYCLING + ["Garden Waste subscribers"]),
+        day("09/02/2027", REFUSE + ["Bulky Waste"]),
+    ]
+    assert parse(ValeofWhiteHorseCouncil, weeks, real_datetime(2027, 2, 1)) == [
+        ("Batteries", "02/02/2027"),
+        ("Food waste", "02/02/2027"),
+        ("Garden waste", "02/02/2027"),
+        ("Recycling", "02/02/2027"),
+        ("Textiles", "02/02/2027"),
+        ("Food waste", "09/02/2027"),
+        ("Rubbish", "09/02/2027"),
+        ("Small electricals", "09/02/2027"),
     ]
 
 

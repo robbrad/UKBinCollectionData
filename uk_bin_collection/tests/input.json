@@ -2802,11 +2802,13 @@
     "ValeofWhiteHorseCouncil": {
         "LAD24CD": "E07000180",
         "custom_component_show_url_field": false,
+        "house_number": "8",
+        "postcode": "OX12 9WP",
         "skip_get_url": true,
         "uprn": "100121391443",
         "url": "https://forms.southandvale.gov.uk",
         "wiki_name": "Vale of White Horse",
-        "wiki_note": "Provide your UPRN."
+        "wiki_note": "Provide your postcode and house number or name, or your UPRN."
     },
     "WakefieldCityCouncil": {
         "LAD24CD": "E08000036",
