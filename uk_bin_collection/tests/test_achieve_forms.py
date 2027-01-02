@@ -1,5 +1,6 @@
 import importlib
 from unittest.mock import MagicMock, patch
+from urllib.parse import unquote
 
 import pytest
 import requests
@@ -81,4 +82,6 @@ def test_councils_whose_session_call_has_no_form_page_name_it(council):
     ) as session, pytest.raises(RuntimeError):
         module.CouncilClass().parse_data("", uprn="100090000000")
 
-    assert "form_uri=sandbox-publish://AF-Process-" in session.call_args.args[0]
+    call = session.call_args
+    page_url = call.kwargs["page_url"] if "page_url" in call.kwargs else call.args[0]
+    assert "form_uri=sandbox-publish://AF-Process-" in unquote(page_url)
