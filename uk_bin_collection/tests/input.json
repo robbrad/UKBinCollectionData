@@ -2144,7 +2144,6 @@
         "skip_get_url": true,
         "uprn": "68134867",
         "url": "https://www.reigate-banstead.gov.uk/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Reigate and Banstead",
         "wiki_note": "To get the UPRN, you can use [FindMyAddress](https://www.findmyaddress.co.uk/search). This parser requires a Selenium webdriver."
     },

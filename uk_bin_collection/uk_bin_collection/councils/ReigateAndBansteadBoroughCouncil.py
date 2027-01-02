@@ -1,108 +1,77 @@
-import time
-
-from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import WebDriverWait
+import requests
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+# The services behind the council's "Where I Live" site
+ADDRESS_API_URL = (
+    "https://search.xmap.cloud/e2e10a98-3496-11ef-8b0a-02b3df2ca4e2/llpg/v2"
+)
+COLLECTION_API_URL = "https://api.hub.xmap.cloud/reigatebanstead/waste/collection/{}"
+
 
 class CouncilClass(AbstractGetBinDataClass):
     """
-    Concrete classes have to implement all abstract operations of the base
-    class. They can also override some operations with a default
+    Concrete classes have to implement all abstract operations of the
+    base class. They can also override some operations with a default
     implementation.
     """
 
+    def find_uprn(self, postcode, paon):
+        """Resolve a UPRN from postcode + house number via the council's address search."""
+        response = requests.get(ADDRESS_API_URL, params={"query": postcode}, timeout=30)
+        response.raise_for_status()
+        # It is a text search, so keep only addresses in the postcode itself
+        wanted = postcode.replace(" ", "").upper()
+        options = [
+            (a["uprn"], a.get("postal_address") or "")
+            for a in (response.json().get("data") or {}).get("lpi") or []
+            if (a.get("postcode") or "").replace(" ", "").upper() == wanted
+        ]
+        if not options:
+            raise ValueError(f"No addresses found for postcode {postcode}")
+        return select_unique_address(options, paon, label=lambda option: option[1])[0]
+
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            user_uprn = kwargs.get("uprn")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_uprn(user_uprn)
-            # Pad UPRN with 0's at the start for any that aren't 12 chars
-            user_uprn = user_uprn.zfill(12)
+        # UPRN if given, otherwise resolve it from postcode + house number
+        user_uprn = kwargs.get("uprn")
+        if not user_uprn:
+            user_postcode = kwargs.get("postcode")
+            user_paon = kwargs.get("paon") or kwargs.get("house_number")
+            check_postcode(user_postcode)
+            check_paon(user_paon)
+            user_uprn = self.find_uprn(user_postcode, user_paon)
+        check_uprn(user_uprn)
+        # The API does not know UPRNs padded with zeros
+        user_uprn = str(user_uprn).strip().lstrip("0")
 
-            # Create Selenium webdriver
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(
-                f"https://my.reigate-banstead.gov.uk/en/service/Bins_and_recycling___collections_calendar?uprn={user_uprn}"
-            )
+        response = requests.get(COLLECTION_API_URL.format(user_uprn), timeout=30)
+        response.raise_for_status()
 
-            # Wait for iframe to load and switch to it
-            WebDriverWait(driver, 30).until(
-                EC.frame_to_be_available_and_switch_to_it((By.ID, "fillform-frame-1"))
-            )
-
-            # Wait for collection data to load (h3 elements contain dates)
-            WebDriverWait(driver, 30).until(
-                EC.presence_of_element_located((By.TAG_NAME, "h3"))
-            )
-
-            time.sleep(3)
-
-            # Make a BS4 object
-            soup = BeautifulSoup(driver.page_source, features="html.parser")
-
-            data = {"bins": []}
-
-            # Find all html2 spans - use the one with actual content (h3 elements)
-            # There are multiple spans with data-name="html2"; the first is empty
-            sections = soup.find_all("span", {"data-name": "html2"})
-            section = None
-            for s in sections:
-                if s.find("h3"):
-                    section = s
+        today = datetime.now().date()
+        data = {"bins": []}
+        for row in response.json().get("data") or []:
+            day = row.get("waste_next_collection_day")
+            if not day:
+                continue
+            # No year is given: take the one in which the date falls on that weekday
+            for year in (today.year, today.year + 1):
+                try:
+                    date = datetime.strptime(f"{day} {year}", "%A %d %B %Y").date()
+                except ValueError:
+                    continue  # 29 February
+                if date >= today and date.strftime("%A") == day.split()[0]:
+                    data["bins"].append(
+                        {
+                            "type": row["waste_next_collection_type"],
+                            "collectionDate": date.strftime(date_format),
+                        }
+                    )
                     break
 
-            if section:
-                # Structure: each date group is a top-level div containing:
-                #   - a div with an h3 (the date)
-                #   - a div with a ul containing li elements (collection types in span tags)
-                h3_elements = section.find_all("h3")
-                for h3 in h3_elements:
-                    date_text = h3.get_text(strip=True)
-                    if not date_text:
-                        continue
-
-                    try:
-                        collection_date = datetime.strptime(
-                            date_text, "%A %d %B %Y"
-                        ).strftime(date_format)
-                    except ValueError:
-                        continue
-
-                    # Navigate up to the date's div, then to the sibling div with the ul
-                    date_div = h3.find_parent("div")
-                    if date_div:
-                        # The next sibling div contains the collection types
-                        collections_div = date_div.find_next_sibling("div")
-                        if collections_div:
-                            for li in collections_div.find_all("li"):
-                                # Collection type is in a span inside each li
-                                span = li.find("span")
-                                if span:
-                                    collection_type = span.get_text(strip=True)
-                                else:
-                                    collection_type = li.get_text(strip=True)
-                                if collection_type:
-                                    dict_data = {
-                                        "type": collection_type,
-                                        "collectionDate": collection_date,
-                                    }
-                                    data["bins"].append(dict_data)
-
-            data["bins"].sort(
-                key=lambda x: datetime.strptime(x.get("collectionDate"), date_format)
-            )
-        except Exception as e:
-            print(f"An error occurred: {e}")
-            raise
-        finally:
-            if driver:
-                driver.quit()
+        if not data["bins"]:
+            raise ValueError(f"No upcoming collections found for UPRN {user_uprn}")
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
         return data
