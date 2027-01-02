@@ -20,7 +20,12 @@ from uk_bin_collection.uk_bin_collection.itouchvision import (
     encrypt_payload,
 )
 
-CLIENT = {"P_IS_VALID": 1, "P_CLIENT_ID": 94, "P_COUNCIL_ID": 390}
+CLIENT = {
+    "P_IS_VALID": 1,
+    "P_CLIENT_ID": 94,
+    "P_COUNCIL_ID": 390,
+    "P_ACCESS_KEY": "example-key",
+}
 ADDRESSES = {
     "ADDRESS": [
         {"FULL_ADDRESS": "1 Example Road, Town, AB1 2CD", "UPRN": "1001"},
@@ -42,9 +47,21 @@ COLLECTIONS = {
         },
     ]
 }
+# Test Valley reads the printable schedule, which lists every date of the year
+SCHEDULE_PATH = "gdsv5/service/getkmbdcalendar"
+SCHEDULE = {
+    "COLLECTION": [
+        {"BIN_TYPE": "REFUSE", "DATE": "2026-12-14"},
+        {"BIN_TYPE": "RECYCLING", "DATE": "2026-12-07"},
+        {"BIN_TYPE": "FOOD", "DATE": "2026-12-28"},
+        {"BIN_TYPE": "FOOD", "DATE": "2027-01-04"},
+        {"BIN_TYPE": "FOOD ", "DATE": "2026-12-21"},
+        {"BIN_TYPE": "FOOD", "DATE": "2026-12-21"},
+    ]
+}
 
 
-def run(council_cls, **kwargs):
+def run(council_cls, schedule=SCHEDULE, **kwargs):
     calls = []
 
     def fake_call(self, path, payload):
@@ -53,6 +70,7 @@ def run(council_cls, **kwargs):
             "gdsv5/util/igetclientdetails": CLIENT,
             "kmbd/address": ADDRESSES,
             "kmbd/collectionDay": COLLECTIONS,
+            SCHEDULE_PATH: schedule,
         }[path]
 
     with patch.object(ITouchVisionClient, "_call", fake_call), patch.object(
@@ -62,8 +80,8 @@ def run(council_cls, **kwargs):
     return result, calls
 
 
-def uprn_requested(calls):
-    return next(p["P_UPRN"] for path, p in calls if path == "kmbd/collectionDay")
+def uprn_requested(calls, dates_path="kmbd/collectionDay"):
+    return next(p["P_UPRN"] for path, p in calls if path == dates_path)
 
 
 def test_the_rotated_key_round_trips():
@@ -77,7 +95,7 @@ def test_a_house_number_picks_only_that_property():
         TestValleyBoroughCouncil.CouncilClass, postcode="AB1 2CD", paon="1"
     )
 
-    assert uprn_requested(calls) == "1001"
+    assert uprn_requested(calls, SCHEDULE_PATH) == "1001"
     assert result["bins"][0] == {"type": "RECYCLING", "collectionDate": "07/12/2026"}
     assert result["bins"][1] == {"type": "REFUSE", "collectionDate": "14/12/2026"}
     assert calls[0][1] == {"P_UID": TestValleyBoroughCouncil.TEST_VALLEY_UUID}
@@ -93,6 +111,48 @@ def test_several_addresses_and_no_house_number_lists_them():
         run(TestValleyBoroughCouncil.CouncilClass, postcode="AB1 2CD")
 
     assert "10 Example Road" in str(error.value)
+
+
+def test_test_valley_lists_every_scheduled_date_once_and_in_order():
+    result, calls = run(TestValleyBoroughCouncil.CouncilClass, uprn="5555")
+
+    assert result["bins"] == [
+        {"type": "RECYCLING", "collectionDate": "07/12/2026"},
+        {"type": "REFUSE", "collectionDate": "14/12/2026"},
+        {"type": "FOOD", "collectionDate": "21/12/2026"},
+        {"type": "FOOD", "collectionDate": "28/12/2026"},
+        {"type": "FOOD", "collectionDate": "04/01/2027"},
+    ]
+    assert [path for path, _ in calls] == [
+        "gdsv5/util/igetclientdetails",
+        SCHEDULE_PATH,
+    ]
+    payload = calls[-1][1]
+    assert payload["P_UPRN"] == "5555"
+    for field in ("P_CLIENT_ID", "P_COUNCIL_ID", "P_ACCESS_KEY"):
+        assert payload[field] == CLIENT[field]
+
+
+@pytest.mark.parametrize("schedule", [{}, {"COLLECTION": None}, {"COLLECTION": []}])
+def test_test_valley_without_any_dates_is_an_error(schedule):
+    with pytest.raises(ValueError, match="No collection data found"):
+        run(TestValleyBoroughCouncil.CouncilClass, schedule=schedule, uprn="5555")
+
+
+def test_test_valley_uses_portal_api_and_house_number():
+    with patch.object(TestValleyBoroughCouncil, "ITouchVisionClient") as client_cls:
+        client = client_cls.return_value
+        client._call.return_value = SCHEDULE
+        TestValleyBoroughCouncil.CouncilClass().parse_data(
+            "", postcode="AB1 2CD", house_number="1"
+        )
+
+    args, kwargs = client_cls.call_args
+    assert args == (TestValleyBoroughCouncil.TEST_VALLEY_UUID,)
+    assert kwargs.get("base_url", PORTAL_API_URL) == PORTAL_API_URL
+    client.resolve_uprn.assert_called_once_with(
+        postcode="AB1 2CD", paon="1", uprn=None
+    )
 
 
 def test_a_given_uprn_skips_the_address_lookup():
@@ -128,7 +188,6 @@ def test_torfaen_uses_portal_api_and_house_number():
 @pytest.mark.parametrize(
     "module, uuid_attr, base_attr",
     [
-        (TestValleyBoroughCouncil, "TEST_VALLEY_UUID", "PORTAL_API_URL"),
         (EpsomandEwellBoroughCouncil, "EPSOM_AND_EWELL_UUID", "PORTAL_API_URL"),
         (TorfaenCouncil, "TORFAEN_UUID", "PORTAL_API_URL"),
         (HyndburnBoroughCouncil, "HYNDBURN_UUID", "APP_API_URL"),
