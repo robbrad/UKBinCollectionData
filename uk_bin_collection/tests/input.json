@@ -1868,9 +1868,8 @@
         "skip_get_url": true,
         "uprn": "100040249471",
         "url": "https://my.northdevon.gov.uk/service/WasteRecyclingCollectionCalendar",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "North Devon",
-        "wiki_note": "Pass the house number and postcode in their respective parameters. This parser requires a Selenium webdriver."
+        "wiki_note": "Provide your postcode and house number or name. A UPRN with the postcode is also accepted."
     },
     "NorthEastDerbyshireDistrictCouncil": {
         "LAD24CD": "E07000038",
