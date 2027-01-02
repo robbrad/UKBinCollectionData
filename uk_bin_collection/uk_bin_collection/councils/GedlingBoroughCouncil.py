@@ -1,227 +1,152 @@
-"""Gedling Borough Council.
-
-Gedling now publishes bin days through a Netcall Liberty Create portal at
-waste.digital.gedling.gov.uk ("Find your bin collection days"). The
-gbcbincalendars.co.uk API this scraper used before reads the old calendars:
-it takes 30-45 seconds to answer, a bare postcode always fails, and many
-addresses fail with "Failed to get yearly calendar page".
-
-The portal draws its pages with JavaScript, but fetches each page's content
-with a plain POST carrying the page's form token, so no browser is needed:
-
-1. GET the page for its form token (``"csrf":"..."``), then POST for the
-   address form.
-2. Search the postcode through the address field's ``search`` action, which
-   returns the addresses with the portal's own ids (not UPRNs).
-3. Submit the form with the chosen id; the portal answers with a redirect
-   to that address's next four weeks of collections, a table of services
-   and dates.
-
-The address is chosen by its start: the house number or name in
-``house_number`` ("11", "Rose Cottage"), or the start of the street address
-("11 Arnot Hill Park").
-"""
-
 import json
-import re
-from datetime import datetime
 
 import requests
 from bs4 import BeautifulSoup
 
-from uk_bin_collection.uk_bin_collection.common import (
-    date_format,
-    get_scraper_user_agent,
-)
+from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-BASE_URL = "https://waste.digital.gedling.gov.uk"
-PAGE = "/w/webpage/bin-collections"
+SITE = "https://waste.digital.gedling.gov.uk"
+CHECKER_URL = f"{SITE}/w/webpage/bin-collections"
+AJAX = {"X-Requested-With": "XMLHttpRequest"}
 
-# The portal's ids for the address form's parts
-SEARCH_CELL = "PCL0004494GBSHB1"
-ADDRESS_FIELD = "PCF0016554GBSHB1"
-MANUAL_ADDRESS_FIELD = "PCF0016553GBSHB1"
-# The browser leaves the type-ahead box out of its submit; sending it (even
-# empty) makes the portal answer with an empty page
-TYPE_AHEAD_FIELD = "PCF0014909GBSHB1"
-SUBMIT_FIELD = "PCF0015021GBSHB1"
 
-TIMEOUT = 30
+def load_content(session: requests.Session, url: str) -> tuple:
+    """(soup, token) of a page: the portal sends an empty page, then its content as JSON."""
+    response = session.get(url, timeout=30)
+    response.raise_for_status()
+    token = re.search(r"var CSRF = '([0-9a-f]+)'", response.text)
+    if not token:
+        raise ValueError("The council's bin day page has changed or is unavailable.")
+    content = session.post(
+        response.url,
+        data={"_update_page_content_request": 1, "form_check_ajax": token.group(1)},
+        headers=AJAX,
+        timeout=30,
+    )
+    content.raise_for_status()
+    return BeautifulSoup(content.json()["data"], "html.parser"), token.group(1)
+
+
+def find_address_form(soup: BeautifulSoup) -> tuple:
+    """(form, name of its address field): the field's settings hold its name."""
+    for form in soup.find_all("form", attrs={"data-submit_destination": True}):
+        for widget in form.find_all(attrs={"data-params": True}):
+            template = json.loads(widget["data-params"]).get("template_data")
+            if isinstance(template, dict) and "postcode_search" in template:
+                return form, template["mats"]["input_attributes"]["name"]
+    raise ValueError("The council's bin day page shows no address search.")
+
+
+def find_addresses(session, form, field: str, token: str, postcode: str) -> list:
+    """(id, address) pairs that the council holds for a postcode."""
+    # The name is payload[page][group][cell][formtable][row][fragment]
+    parts = re.findall(r"\[([^\]]+)\]", field)
+    response = session.post(
+        f"{SITE}{form['data-submit_destination']}&widget_action=fragment_action",
+        data={
+            "code_action": "search",
+            "code_params": json.dumps({"search_item": postcode}),
+            "fragment_action": "handle_event",
+            "fragment_id": parts[-1],
+            "fragment_collection_class": "formtable",
+            "action_cell_id": parts[2],
+            "action_page_id": parts[0],
+            "form_check_ajax": token,
+        },
+        headers=AJAX,
+        timeout=30,
+    )
+    response.raise_for_status()
+    found = response.json().get("response") or {}
+    # "text" is the number of addresses. With none, "options" holds only a message.
+    if not int(found.get("text") or 0):
+        raise ValueError(f"No addresses found for postcode {postcode}")
+    return [
+        (str(option["id"]), option["summary_address"]) for option in found["options"]
+    ]
+
+
+def choose_address(session, form, field: str, token: str, address_id: str) -> str:
+    """Submit the form for one address and return the link to its bin days."""
+    button = form.select_one("input[name][type=submit]")
+    if not button:
+        raise ValueError("The council's address form has changed.")
+    fields = {
+        item["name"]: item.get("value", "")
+        for item in form.select("input[name][type=hidden]")
+    }
+    fields[field] = address_id
+    fields[button["name"]] = button.get("value", "")
+    fields["submit_fragment_id"] = re.findall(r"\[([^\]]+)\]", button["name"])[-1]
+    fields.update({"_update_page_content_request": 1, "form_check_ajax": token})
+    response = session.post(
+        SITE + form["data-submit_destination"],
+        data=fields,
+        headers=AJAX,
+        timeout=30,
+    )
+    response.raise_for_status()
+    link = response.json().get("redirect_url")
+    if not link:
+        raise ValueError("The council's form did not accept the address.")
+    return SITE + link
 
 
 class CouncilClass(AbstractGetBinDataClass):
     """
-    Concrete classes have to implement all abstract operations of the
-    base class. They can also override some operations with a default
-    implementation.
+    The council uses a Netcall Liberty Create portal: search for a postcode, choose an
+    address, and the portal redirects to a page with the next collections. These are the
+    calls its pages make.
     """
 
+    def parse_collections(self, soup: BeautifulSoup) -> dict:
+        """Read the "Next collections" table: a service name and a date per row."""
+        today = datetime.now().date()
+        data = {"bins": []}
+        for row in soup.select("table tbody tr"):
+            # The page's script writes the names, but each cell also holds its value
+            values = [
+                cell["data-current_value"].strip()
+                for cell in row.find_all(attrs={"data-current_value": True})
+            ]
+            if len(values) != 2:
+                continue
+            bin_type, date_text = values
+            if not bin_type:
+                raise ValueError("The council's page has a collection without a name.")
+            date = datetime.strptime(date_text, "%d/%m/%Y").date()
+            if date < today:
+                continue
+            data["bins"].append(
+                {"type": bin_type, "collectionDate": date.strftime(date_format)}
+            )
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
+        return data
+
     def parse_data(self, page: str, **kwargs) -> dict:
-        postcode = (kwargs.get("postcode") or "").strip()
-        house = (kwargs.get("paon") or "").strip()
-        if not postcode or not house:
-            raise ValueError(
-                "Gedling needs a postcode and a house number or name, "
-                "e.g. postcode 'NG5 6LU' and house number '11'."
-            )
+        user_postcode = kwargs.get("postcode")
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
+        check_postcode(user_postcode)
+        check_paon(user_paon)
+        # The search only finds postcodes written with a space
+        postcode = re.sub(r"\s+", "", user_postcode).upper()
+        postcode = f"{postcode[:-3]} {postcode[-3:]}"
 
-        self.session = requests.Session()
-        self.session.headers["User-Agent"] = get_scraper_user_agent()
-
-        form, token, own_url = self._open_form()
-        fields = self._form_fields(form)
-        addresses = self._search(postcode, token, own_url, fields["submitted_page_id"])
-        if not addresses:
-            raise ValueError(f"Gedling found no addresses for postcode {postcode}")
-        address_id = self._choose(addresses, house)
-
-        data = {
-            name: value
-            for name, value in fields.items()
-            if TYPE_AHEAD_FIELD not in name
-        }
-        prefix = next(name for name in fields if SEARCH_CELL in name).rsplit("[", 1)[0]
-        submit = form.find("input", attrs={"name": re.compile(SUBMIT_FIELD)})
-        data.update(
-            {
-                f"{prefix}[{ADDRESS_FIELD}]": address_id,
-                f"{prefix}[{MANUAL_ADDRESS_FIELD}]": "0",
-                "form_check": token,
-                submit["name"]: submit.get("value", ""),
-                "submit_fragment_id": SUBMIT_FIELD,
-            }
+        session = requests.Session()
+        session.headers["User-Agent"] = "Mozilla/5.0"
+        soup, token = load_content(session, CHECKER_URL)
+        form, field = find_address_form(soup)
+        addresses = find_addresses(session, form, field, token, postcode)
+        address_id, address = select_unique_address(
+            addresses, user_paon, lambda a: a[1]
         )
-        answer = self._post(own_url, data, token, stack=[PAGE.lstrip("/")])
-        if answer.get("status") != "redirect":
-            raise ValueError("Gedling's portal didn't open the address's collections")
+        link = choose_address(session, form, field, token, address_id)
+        soup, _ = load_content(session, link)
 
-        _, token, _ = self._get(answer["redirect_url"])
-        collections = self._post(answer["redirect_url"], {"_dummy": 1}, token)["data"]
-        bins = self.parse_collections(collections)
-        if not bins:
-            raise ValueError(
-                "Gedling's portal returned no collection dates for that address; "
-                "the page may have changed."
-            )
-        bins.sort(key=lambda b: datetime.strptime(b["collectionDate"], date_format))
-        return {"bins": bins}
-
-    def _get(self, path):
-        """(page HTML, form token, the page's own URL for its actions, or None)."""
-        response = self.session.get(BASE_URL + path, timeout=TIMEOUT)
-        response.raise_for_status()
-        token = re.search(r'"csrf":"([0-9a-f]+)"', response.text)
-        if not token:
-            raise ValueError("Gedling's portal page has changed: no form token")
-        own_url = re.search(r"var AJAX_DYNAMIC_URL =\s*'([^']+)'", response.text)
-        return response.text, token.group(1), own_url.group(1) if own_url else None
-
-    def _post(self, path, data, token, stack=()):
-        """The JSON the portal answers a page's POST with."""
-        storage = {"_global": {"destination_stack": list(stack)}} if stack else {}
-        response = self.session.post(
-            BASE_URL + path,
-            headers={"X-Requested-With": "XMLHttpRequest"},
-            data={
-                **data,
-                "_session_storage": json.dumps(storage),
-                "_update_page_content_request": 1,
-                "form_check_ajax": token,
-            },
-            timeout=TIMEOUT,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def _open_form(self):
-        """The address form, its token and the page's URL for its actions."""
-        _, token, own_url = self._get(PAGE)
-        if not own_url:
-            raise ValueError("Gedling's portal page has changed: no action URL")
-        content = self._post(PAGE, {"_dummy": 1}, token)["data"]
-        submit = BeautifulSoup(content, "html.parser").find(
-            "input", attrs={"name": re.compile(SUBMIT_FIELD)}
-        )
-        if submit is None:
-            raise ValueError(
-                "Gedling's bin collections page has changed: no address form"
-            )
-        return submit.find_parent("form"), token, own_url
-
-    @staticmethod
-    def _form_fields(form):
-        """The form's own fields (not its buttons) as {name: value}."""
-        return {
-            i["name"]: i.get("value", "")
-            for i in form.find_all("input")
-            if i.get("name") and i.get("type") not in ("submit", "button", "checkbox")
-        }
-
-    def _search(self, postcode, token, own_url, page_id):
-        """[(portal id, "11 Arnot Hill Park Arnold Nottingham NG5 6LU")] for a postcode."""
-        answer = self._post(
-            own_url + "&widget_action=fragment_action",
-            {
-                "code_action": "search",
-                "code_params": json.dumps({"search_item": postcode}),
-                "fragment_action": "handle_event",
-                "fragment_id": ADDRESS_FIELD,
-                "fragment_collection_class": "formtable",
-                "fragment_collection_editable_values": json.dumps(
-                    {MANUAL_ADDRESS_FIELD: "0"}
-                ),
-                "action_cell_id": SEARCH_CELL,
-                "action_page_id": page_id,
-            },
-            token,
-        )
-        options = (answer.get("response") or {}).get("options") or []
-        return [(o["id"], o["summary_address"]) for o in options]
-
-    @staticmethod
-    def _choose(addresses, house):
-        """The id of the address that starts with the house number or name."""
-
-        def words(text):
-            return re.sub(r"[\s,]+", " ", text or "").strip().upper()
-
-        wanted = words(house)
-        matches = [
-            (address_id, label)
-            for address_id, label in addresses
-            if (words(label) + " ").startswith(wanted + " ")
-        ]
-        if len(matches) == 1:
-            return matches[0][0]
-        if matches:
-            # Never guess between households: that returns someone else's days.
-            raise ValueError(
-                f"Gedling found more than one address starting {house!r} at that "
-                "postcode; give more of the address, e.g. '11 Arnot Hill Park'. "
-                "Matches: " + "; ".join(label for _, label in matches)
-            )
-        raise ValueError(
-            f"Gedling could not find {house!r} at that postcode. Addresses found: "
-            + "; ".join(label for _, label in addresses)
-        )
-
-    @staticmethod
-    def parse_collections(page_html):
-        """[{"type", "collectionDate"}] from the next collections table."""
-        bins = []
-        for row in BeautifulSoup(page_html, "html.parser").select("table tr"):
-            service = row.find(attrs={"data-current_value": True})
-            cells = [td.get_text(" ", strip=True) for td in row.find_all("td")]
-            if not service or not cells:
-                continue
-            try:
-                day = datetime.strptime(cells[-1], "%a, %d %b %Y")
-            except ValueError:
-                continue
-            # "General Collection Service" -> "General", "Glass Collection Service" -> "Glass"
-            name = re.sub(
-                r"\s+Collection Service$", "", service["data-current_value"].strip()
-            )
-            bins.append({"type": name, "collectionDate": day.strftime(date_format)})
-        return bins
+        data = self.parse_collections(soup)
+        if not data["bins"]:
+            raise ValueError(f"No upcoming collections found for {address}")
+        return data
