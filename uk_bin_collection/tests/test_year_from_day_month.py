@@ -45,14 +45,29 @@ def selenium_parse(module, html):
 
 
 def ceredigion(day, month):
-    html = (
-        f'<div><div class="mb-3"><span>Next collection: Friday {day} {month}</span></div>'
-        '<div class="waste_image"><span>Food Waste</span></div></div>'
+    form = '<form action="REFUSE_ROUTES.eb">{}</form>'
+    session = MagicMock()
+    session.get.return_value.text = form.format(
+        '<input name="postcode" type="text"/>'
+        '<input name="find" type="submit" value="Find Address"/>'
     )
-    with patch(f"{COUNCILS}.CeredigionCountyCouncil.sleep"), patch(
-        f"{COUNCILS}.CeredigionCountyCouncil.Select"
+    session.post.side_effect = [
+        MagicMock(text=form.format(content))
+        for content in (
+            '<select name="address" data-ebv-changeaction="changed">'
+            '<option value="0">1 HEOL FFUG</option></select>',
+            '<input name="next" type="submit" value="Next"/>',
+            f'<div><div class="mb-3"><span>Next collection: Friday {day} {month}</span>'
+            '</div><div class="waste_image"><span>Food Waste</span></div></div>',
+        )
+    ]
+    path = f"{COUNCILS}.CeredigionCountyCouncil"
+    with patch(f"{path}.requests.Session", return_value=session), patch(
+        f"{path}.check_postcode"
     ):
-        return selenium_parse(CeredigionCountyCouncil, html)
+        return CeredigionCountyCouncil.CouncilClass().parse_data(
+            "", paon="1", postcode="AA1 1AA"
+        )
 
 
 def neath_port_talbot(day, month):

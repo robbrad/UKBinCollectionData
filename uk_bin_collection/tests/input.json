@@ -504,8 +504,8 @@
         "LAD24CD": "W06000008",
         "house_number": "BLAEN CWMMAGWR, TRISANT, CEREDIGION, SY23 4RQ",
         "postcode": "SY23 4RQ",
+        "skip_get_url": true,
         "url": "https://www.ceredigion.gov.uk/resident/bins-recycling/",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Ceredigion",
         "wiki_note": "House Number is the full address as it appears on the drop-down on the site when you search by postcode. This parser requires a Selenium webdriver."
     },
