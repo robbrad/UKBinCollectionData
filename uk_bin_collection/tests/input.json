@@ -1439,7 +1439,6 @@
         "postcode": "L36 3UY",
         "skip_get_url": true,
         "url": "https://knowsleytransaction.mendixcloud.com/link/youarebeingredirected?target=bincollectioninformation",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Knowsley",
         "wiki_note": "Pass the postcode in the postcode parameter, wrapped in double quotes and with a space."
     },
