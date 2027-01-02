@@ -319,3 +319,40 @@ def test_a_container_without_a_date_is_skipped():
 def test_a_page_with_no_collections_is_a_clear_error():
     with pytest.raises(ValueError, match="no collections for UPRN 10004859302"):
         _parse("<h2>Your next recycling and waste collection</h2>")
+
+
+ADDRESSES = [
+    {"value": "1", "text": "1 HIGH STREET, TOWN, SA99 1AA"},
+    {"value": "12", "text": "12 HIGH STREET, TOWN, SA99 1AA"},
+    {"value": "13", "text": "ROSE COTTAGE, 12A HIGH STREET, TOWN, SA99 1AA"},
+]
+
+
+def _uprn_asked_for(paon):
+    """The UPRN whose collections are read for a house in the made-up list."""
+
+    def get(url, params, **_):
+        response = MagicMock(content=BLUE_BAG_SERVICE_PAGE.encode())
+        response.json.return_value = ADDRESSES
+        return response
+
+    with patch.object(
+        CarmarthenshireCountyCouncil.requests, "get", side_effect=get
+    ) as mock:
+        CarmarthenshireCountyCouncil.CouncilClass().parse_data(
+            "", postcode="SA99 1AA", paon=paon
+        )
+    return mock.call_args.kwargs["params"]["uprn"]
+
+
+@pytest.mark.parametrize(
+    "paon, uprn",
+    [("1", "1"), ("12", "12"), ("12A", "13"), ("Rose Cottage", "13")],
+)
+def test_it_finds_the_home_from_postcode_and_house(paon, uprn):
+    assert _uprn_asked_for(paon) == uprn
+
+
+def test_an_unknown_house_is_an_error():
+    with pytest.raises(ValueError, match="No address starting with '2'"):
+        _uprn_asked_for("2")

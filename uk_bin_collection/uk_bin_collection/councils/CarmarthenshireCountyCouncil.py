@@ -13,6 +13,8 @@ RECYCLING_INFO_URL = (
     "https://www.carmarthenshire.gov.wales/umbraco/Surface/"
     "SurfaceKerbsiteRecyclingChecker/GetRecyclingInfo/"
 )
+# The address search on the same page
+ADDRESS_URL = "https://www.carmarthenshire.gov.wales/umbraco/Api/ApiNewAddress/Get"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
@@ -48,6 +50,11 @@ class CouncilClass(AbstractGetBinDataClass):
     def parse_data(self, page: str, **kwargs) -> dict:
 
         user_uprn = kwargs.get("uprn")
+        if not user_uprn:
+            user_uprn = self._find_uprn(
+                kwargs.get("postcode"),
+                kwargs.get("paon") or kwargs.get("house_number"),
+            )
         check_uprn(user_uprn)
         bindata = {"bins": []}
 
@@ -99,3 +106,49 @@ class CouncilClass(AbstractGetBinDataClass):
         )
 
         return bindata
+
+    @staticmethod
+    def _find_uprn(postcode: str, paon: str) -> str:
+        """Find the home with the address search of the council's bin day page."""
+        if not postcode or not paon:
+            raise ValueError("Give a UPRN, or a postcode and a house number or name.")
+
+        response = requests.get(
+            ADDRESS_URL,
+            params={"postcode": postcode, "lang": "en-GB"},
+            headers=HEADERS,
+            timeout=30,
+        )
+        response.raise_for_status()
+        rows = response.json()
+        if not rows:
+            raise ValueError(f"The council lists no addresses for postcode {postcode}")
+
+        def plain(text: str) -> str:
+            return re.sub(r"\s*-\s*", " ", text)
+
+        # "BRYN SIRIOL, 12A GELLI NEWYDD" is also 12A, so match from a later number too
+        wanted = plain(str(paon))
+        matches, places = [], set()
+        for row in rows:
+            parts = plain(row["text"]).split(", ")
+            for i, part in enumerate(parts):
+                place = ", ".join(parts[i:])
+                if (i == 0 or part[:1].isdigit()) and matching_addresses(
+                    [place], wanted
+                ):
+                    matches.append(row)
+                    places.add(place)
+                    break
+
+        if len(matches) == 1:
+            return matches[0]["value"]
+        if len(places) > 1:
+            raise ValueError(
+                f"'{paon}' matches {len(matches)} addresses, so give more of the address: "
+                + "; ".join(row["text"] for row in matches[:10])
+            )
+        # Flats share the number of their building: only the plain address may win
+        return select_unique_address(
+            matches or rows, wanted, lambda row: plain(row["text"])
+        )["value"]
