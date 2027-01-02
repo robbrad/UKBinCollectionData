@@ -1,17 +1,17 @@
 import io
+import json
 import re
 from datetime import date, datetime, timedelta
 
 import pdfplumber
 import requests
 from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.wait import WebDriverWait
 
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
+SITE = "https://hertsmere-services.onmats.com"
+AJAX = {"X-Requested-With": "XMLHttpRequest"}
 # Each calendar PDF labels its weeks W1 or W2 and gives this key
 WEEK_BINS = {"W1": {"Refuse", "Food"}, "W2": {"Recycling", "Green", "Food"}}
 MONTHS = {date(2000, m, 1).strftime("%B"): m for m in range(1, 13)}
@@ -130,6 +130,66 @@ def read_calendar(url: str) -> tuple:
     return weeks, changes
 
 
+def load_content(session: requests.Session, url: str) -> tuple:
+    """(soup, token) of a page: the portal sends an empty page, then its content as JSON."""
+    response = session.get(url, timeout=30)
+    response.raise_for_status()
+    token = re.search(r"var CSRF = '([0-9a-f]+)'", response.text)
+    if not token:
+        raise ValueError("The council's round search has changed or is unavailable.")
+    content = session.post(
+        response.url,
+        data={"_update_page_content_request": 1, "form_check_ajax": token.group(1)},
+        headers=AJAX,
+        timeout=30,
+    )
+    content.raise_for_status()
+    return BeautifulSoup(content.json()["data"], "html.parser"), token.group(1)
+
+
+def find_addresses(session, form, token: str, postcode: str) -> list:
+    """(id, address) pairs that the address box suggests for a postcode."""
+    box = form.find(attrs={"data-instance_name": re.compile("type_ahead")})
+    params = json.loads(box["data-params"])
+    query = form["data-submit_destination"].split("?", 1)[1]
+    response = session.post(
+        f"{SITE}/w/ajax?{query}&ajax_action=html_get_type_ahead_results",
+        data={
+            "levels": params["levels"],
+            "search_string": postcode,
+            "display_limit": 200,  # the page asks for 15 at a time,
+            "form_check_ajax": token,
+        },
+        headers=AJAX,
+        timeout=30,
+    )
+    response.raise_for_status()
+    results = BeautifulSoup(response.text, "html.parser")
+    return [
+        (item["data-id"], item.get_text(" ", strip=True))
+        for item in results.select("li[data-id]")
+        if item["data-id"] != "load_more"
+    ]
+
+
+def find_rounds(session, form, token: str, address_id: str) -> BeautifulSoup:
+    """Submit the form for one address and return the page with its rounds."""
+    fields = {
+        field["name"]: field.get("value", "")
+        for field in form.find_all("input", attrs={"name": True})
+    }
+    fields[form.find("input", class_="relation_path_value")["name"]] = address_id
+    fields.update({"_update_page_content_request": 1, "form_check_ajax": token})
+    response = session.post(
+        SITE + form["data-submit_destination"],
+        data=fields,
+        headers=AJAX,
+        timeout=30,
+    )
+    response.raise_for_status()
+    return BeautifulSoup(response.json().get("data") or "", "html.parser")
+
+
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -138,73 +198,23 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            user_paon = kwargs.get("paon")
-            user_postcode = kwargs.get("postcode")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_paon(user_paon)
-            check_postcode(user_postcode)
+        paon = kwargs.get("paon") or kwargs.get("house_number")
+        postcode = kwargs.get("postcode")
+        check_paon(paon)
+        check_postcode(postcode)
+        # The search only finds postcodes written with a space
+        postcode = re.sub(r"\s+", "", postcode).upper()
+        postcode = f"{postcode[:-3]} {postcode[-3:]}"
 
-            URI = "https://hertsmere-services.onmats.com/w/webpage/round-search"
-
-            # Create Selenium webdriver
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(URI)
-
-            # Wait for the postcode field to appear then populate it
-            inputElement_postcode = WebDriverWait(driver, 30).until(
-                EC.presence_of_element_located(
-                    (
-                        By.CLASS_NAME,
-                        "relation_path_type_ahead_search",
-                    )
-                )
-            )
-            inputElement_postcode.send_keys(user_postcode)
-
-            # Wait for results to appear
-            WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.CSS_SELECTOR, "ul.result_list li"))
-            )
-
-            # Use JavaScript to click the correct address
-            # Add space after house number to match exactly (e.g., "1 " not "10", "11", etc.)
-            driver.execute_script(
-                """
-                for (const li of document.querySelectorAll('ul.result_list li')) {
-                    const label = li.getAttribute('aria-label');
-                    if (label && label.startsWith(arguments[0] + ' ')) {
-                        li.click();
-                        return;
-                    }
-                }
-                """,
-                user_paon,
-            )
-
-            WebDriverWait(driver, timeout=10).until(
-                EC.element_to_be_clickable(
-                    (
-                        By.CSS_SELECTOR,
-                        "input.fragment_presenter_template_edit.btn.bg-primary.btn-medium[type='submit']",
-                    )
-                )
-            ).click()
-
-            WebDriverWait(driver, timeout=10).until(
-                EC.presence_of_element_located(
-                    (By.XPATH, "//h3[contains(text(), 'Collection days')]")
-                )
-            )
-
-            soup = BeautifulSoup(driver.page_source, "html.parser")
-        finally:
-            # This block ensures that the driver is closed regardless of an exception
-            if driver:
-                driver.quit()
+        session = requests.Session()
+        session.headers["User-Agent"] = "Mozilla/5.0"
+        soup, token = load_content(session, f"{SITE}/w/webpage/round-search")
+        form = soup.find("form", attrs={"data-submit_destination": True})
+        if not form:
+            raise ValueError("The council's round search shows no address search.")
+        addresses = find_addresses(session, form, token, postcode)
+        address_id, _ = select_unique_address(addresses, paon, lambda a: a[1])
+        soup = find_rounds(session, form, token, address_id)
 
         # The table structure is: [Bin Type, Collection Day, Round Name]
         table = soup.find("table", class_="table listing table-striped")
@@ -214,8 +224,12 @@ class CouncilClass(AbstractGetBinDataClass):
             [cell.get_text(strip=True) for cell in row.find_all("td")]
             for row in table.find("tbody").find_all("tr")
         ]
-        rounds = {row[0]: row[1] for row in rows if len(row) >= 3}
-        letter = calendar_letter([row[2] for row in rows if len(row) >= 3])
+        # A home without a round, such as garden waste, has "Not entered-" as its day
+        rows = [
+            row for row in rows if len(row) >= 3 and not row[1].startswith("Not entered")
+        ]
+        rounds = {row[0]: row[1] for row in rows}
+        letter = calendar_letter([row[2] for row in rows])
 
         links = [
             link["href"]

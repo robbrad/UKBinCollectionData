@@ -1291,7 +1291,6 @@
         "postcode": "WD7 9HZ",
         "skip_get_url": true,
         "url": "https://www.hertsmere.gov.uk",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Hertsmere",
         "wiki_note": "Provide your house number in the `house_number` parameter and postcode in the `postcode` parameter."
     },
