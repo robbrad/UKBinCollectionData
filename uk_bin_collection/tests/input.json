@@ -1401,13 +1401,13 @@
     },
     "IslingtonCouncil": {
         "LAD24CD": "E09000019",
-        "postcode": "N1 1XR",
+        "house_number": "52",
+        "postcode": "N1 0AG",
         "skip_get_url": true,
-        "uprn": "5300094897",
         "url": "https://www.islington.gov.uk/your-area",
         "wiki_command_url_override": "https://www.islington.gov.uk/your-area",
         "wiki_name": "Islington",
-        "wiki_note": "Pass your postcode and UPRN as parameters."
+        "wiki_note": "Pass the postcode and house number (or name), which must match the start of your address as the council lists it. If no address matches, or several with different collections, the error lists them. A UPRN with the postcode is still accepted."
     },
     "KingsLynnandWestNorfolkBC": {
         "LAD24CD": "E07000146",
