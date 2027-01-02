@@ -1593,12 +1593,13 @@
     },
     "LondonBoroughRedbridge": {
         "LAD24CD": "E09000026",
+        "house_number": "1",
         "postcode": "IG2 6LQ",
+        "skip_get_url": true,
         "uprn": "10023770353",
         "url": "https://my.redbridge.gov.uk/RecycleRefuse",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "Redbridge",
-        "wiki_note": "Follow the instructions [here](https://my.redbridge.gov.uk/RecycleRefuse) until you get the page listing your address, then copy the entire address text and use that in the house number field."
+        "wiki_note": "Provide your UPRN, or your postcode and house number."
     },
     "LondonBoroughSutton": {
         "LAD24CD": "E09000029",
