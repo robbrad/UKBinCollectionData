@@ -223,9 +223,9 @@ class CouncilClass(AbstractGetBinDataClass):
                 if parsed:
                     dates.append(parsed)
 
-            now = datetime.now()
+            today = datetime.now().date()
             for dt in dates:
-                if dt >= now:
+                if dt.date() >= today:
                     bindata["bins"].append(
                         {
                             "type": bin_type,
@@ -294,9 +294,9 @@ class CouncilClass(AbstractGetBinDataClass):
                     else:
                         # Simple date cells
                         dates = self._parse_date_cell(cell, month_name)
-                        now = datetime.now()
+                        today = datetime.now().date()
                         for dt in dates:
-                            if dt >= now:
+                            if dt.date() >= today:
                                 bindata["bins"].append(
                                     {
                                         "type": bin_type,
@@ -316,7 +316,7 @@ class CouncilClass(AbstractGetBinDataClass):
           <p><strong>Paper/Card</strong><br>18th</p>
           <p><strong>Plastic/Tin</strong><br>4th</p>
         """
-        now = datetime.now()
+        today = datetime.now().date()
 
         # Each <p> in the cell contains one sub-type
         paragraphs = cell.find_all("p")
@@ -340,7 +340,7 @@ class CouncilClass(AbstractGetBinDataClass):
 
             dates = self._parse_dates_from_text(date_text, month_name)
             for dt in dates:
-                if dt >= now:
+                if dt.date() >= today:
                     bindata["bins"].append(
                         {
                             "type": sub_bin_type,
@@ -368,18 +368,16 @@ class CouncilClass(AbstractGetBinDataClass):
     def _parse_date_text(self, text: str):
         """Parse a single date like 'April 13th' or 'May 4th' into a
         datetime. Dates on the council site don't include years, so we
-        infer the year based on the current date."""
+        use the year that puts it closest to today."""
         # Remove ordinal suffixes
         cleaned = re.sub(r"(\d+)(st|nd|rd|th)", r"\1", text.strip())
 
-        # Try parsing with current year first, then next year
-        now = datetime.now()
-        for year in [now.year, now.year + 1]:
-            try:
-                return datetime.strptime(f"{cleaned} {year}", "%B %d %Y")
-            except ValueError:
-                continue
-        return None
+        # 2000 is a leap year, so 29 February can be read before the year is known
+        try:
+            parsed = datetime.strptime(f"{cleaned} 2000", "%B %d %Y")
+        except ValueError:
+            return None
+        return get_nearest_occurrence_from_day_month(parsed)
 
     def _parse_date_cell(self, cell, month_name: str) -> list:
         """Parse a table cell containing dates like '12th, 26th' with
@@ -396,17 +394,10 @@ class CouncilClass(AbstractGetBinDataClass):
 
         # Find all day numbers
         day_numbers = re.findall(r"(\d+)(?:st|nd|rd|th)?", text)
-        now = datetime.now()
 
         for day_str in day_numbers:
-            for year in [now.year, now.year + 1]:
-                try:
-                    dt = datetime.strptime(
-                        f"{day_str} {month_name} {year}", "%d %B %Y"
-                    )
-                    dates.append(dt)
-                    break
-                except ValueError:
-                    continue
+            parsed = self._parse_date_text(f"{month_name} {day_str}")
+            if parsed:
+                dates.append(parsed)
 
         return dates
