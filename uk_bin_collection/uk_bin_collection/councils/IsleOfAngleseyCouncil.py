@@ -5,8 +5,10 @@ from uk_bin_collection.uk_bin_collection.common import (
     check_postcode,
     check_uprn,
     date_format,
+    matching_addresses,
+    select_unique_address,
 )
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 logger = logging.getLogger(__name__)
@@ -14,6 +16,8 @@ logger = logging.getLogger(__name__)
 BASE_URL = "https://myaccount.anglesey.gov.wales"
 SESSION_URL = f"{BASE_URL}/authapi/isauthenticated?uri=https%3A%2F%2Fmyaccount.anglesey.gov.wales&hostname=myaccount.anglesey.gov.wales&withCredentials=true"
 LOOKUP_URL = f"{BASE_URL}/apibroker/runLookup"
+
+# The "Check your bin collection day" form. Lookups need a token issued for this form.
 FORM_URL = (
     f"{BASE_URL}/en/AchieveForms/?form_uri=sandbox-publish://"
     "AF-Process-89048f70-485c-478f-a54b-7a8efa220be4/"
@@ -22,7 +26,7 @@ FORM_URL = (
 
 # Lookup IDs for different API endpoints
 ADDRESS_LOOKUP_ID = "61c43f6dabddb"  # Get addresses by postcode
-SCHEDULE_LOOKUP_ID = "6362261cd6bd9"  # Get bin schedule by UPRN
+SCHEDULE_LOOKUP_ID = "6362261cadc73"  # Get the next four weeks by UPRN
 
 
 class CouncilClass(AbstractGetBinDataClass):
@@ -37,7 +41,7 @@ class CouncilClass(AbstractGetBinDataClass):
         Calls the superclass initializer, creates a requests.Session assigned to self._session, and sets self._have_session to False to indicate that an authenticated session has not yet been established.
         """
         super().__init__()
-        self._session = AchieveFormsSession(FORM_URL)
+        self._session = AchieveFormsSession(page_url=FORM_URL)
         self._have_session = False
 
     def _initialise_session(self) -> None:
@@ -50,7 +54,7 @@ class CouncilClass(AbstractGetBinDataClass):
             requests.HTTPError: If the session request returned an HTTP error status.
             ValueError: If the response JSON cannot be decoded or does not contain an "auth-session" key.
         """
-        response = self._session.get(SESSION_URL, timeout=60)
+        response = self._session.get(SESSION_URL, timeout=30)
         response.raise_for_status()
 
         try:
@@ -79,7 +83,7 @@ class CouncilClass(AbstractGetBinDataClass):
             self._initialise_session()
 
         response = self._session.post(
-            f"{LOOKUP_URL}?id={lookup_id}", json=payload, timeout=60
+            f"{LOOKUP_URL}?id={lookup_id}", json=payload, timeout=30
         )
         response.raise_for_status()
 
@@ -116,27 +120,32 @@ class CouncilClass(AbstractGetBinDataClass):
         if not addresses:
             raise ValueError(f"No addresses found for postcode {postcode}")
 
-        paon_normalized = paon.strip().lower()
+        rows = list(addresses.values())
 
-        # Search for matching address
-        for uprn, address_data in addresses.items():
-            if any(
-                paon_normalized in field.lower()
-                for field in [
-                    address_data.get("display", ""),
-                    address_data.get("house", ""),
-                    address_data.get("flatHouse", ""),
-                ]
-            ):
-                return uprn
+        # A named house is listed as "Name, 1 Terrace, Street", so also match from the number
+        matches = [
+            row
+            for row in rows
+            if matching_addresses(
+                [
+                    row.get("display", ""),
+                    f"{row.get('house', '')}, {row.get('street', '')}",
+                ],
+                paon,
+            )
+        ]
+        if len(matches) == 1:
+            return matches[0]["uprn"]
 
-        # No match found - provide helpful error
-        available = [addr.get("display", "") for addr in addresses.values()]
-        raise ValueError(
-            f"Could not find address matching '{paon}' in postcode {postcode}. "
-            f"Available addresses: {', '.join(available[:5])}"
-            f"{'...' if len(available) > 5 else ''}"
-        )
+        # Flats share the number of their building: only then may the plain address win
+        if len({(row.get("house"), row.get("street")) for row in matches}) > 1:
+            raise ValueError(
+                f"'{paon}' matches {len(matches)} addresses, so give more of the address: "
+                + "; ".join(row.get("display", "") for row in matches[:10])
+            )
+        return select_unique_address(
+            matches or rows, paon, lambda row: row.get("display", "")
+        )["uprn"]
 
     def parse_data(self, page: str, **kwargs) -> dict:
         """
@@ -163,7 +172,11 @@ class CouncilClass(AbstractGetBinDataClass):
         if not user_uprn:
             # Look up UPRN from postcode + address
             user_postcode = kwargs.get("postcode")
-            user_paon = kwargs.get("paon") or kwargs.get("number")
+            user_paon = (
+                kwargs.get("paon")
+                or kwargs.get("house_number")
+                or kwargs.get("number")
+            )
 
             if not user_postcode:
                 raise ValueError("Either 'uprn' or 'postcode' is required")
@@ -199,13 +212,13 @@ class CouncilClass(AbstractGetBinDataClass):
         Convert a schedule response into the standardized bins list.
 
         Parameters:
-            schedule (dict): Mapping of schedule rows returned by the API where each value is a dict containing at least the keys "Service" and "Date".
+            schedule (dict): Mapping of schedule rows returned by the API where each value is a dict containing the keys "subService" and "subDate".
 
         Returns:
             dict: {"bins": [ {"type": <service name>, "collectionDate": <date string formatted by date_format>} , ... ]}
 
         Raises:
-            ValueError: If `schedule` is empty.
+            ValueError: If `schedule` is empty or has no row with a date.
 
         Notes:
             - Rows missing required fields or containing unparsable dates are skipped and a warning is logged.
@@ -214,30 +227,20 @@ class CouncilClass(AbstractGetBinDataClass):
             raise ValueError("No collection data found")
 
         bins = []
-        now = datetime.now()
-        current_year = now.year
-
         for row in schedule.values():
             try:
-                service = row["Service"]
-                date_str = row["Date"]
-
-                # Parse date without year, then add current year
-                collection_date = datetime.strptime(
-                    f"{date_str} {current_year}", "%d %B %Y"
-                )
-
-                # If the date (assuming current year) has already passed by more than 30 days, use next year
-                if collection_date < now - timedelta(days=30):
-                    collection_date = collection_date.replace(year=current_year + 1)
-
                 bins.append(
                     {
-                        "type": service,
-                        "collectionDate": collection_date.strftime(date_format),
+                        "type": row["subService"],
+                        "collectionDate": datetime.strptime(
+                            row["subDate"], "%d %B %Y"
+                        ).strftime(date_format),
                     }
                 )
-            except (KeyError, ValueError) as e:
+            except (KeyError, TypeError, ValueError) as e:
                 logger.warning(f"Skipping invalid row: {e}", exc_info=True)
+
+        if not bins:
+            raise ValueError("No collection data found")
 
         return {"bins": bins}
