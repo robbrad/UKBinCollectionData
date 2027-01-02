@@ -1,15 +1,14 @@
-from time import sleep
+import re
+import time
 
-from bs4 import BeautifulSoup
-from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.support.ui import Select, WebDriverWait
-
+from uk_bin_collection.uk_bin_collection.achieve_forms import AchieveFormsSession
 from uk_bin_collection.uk_bin_collection.common import *
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
-import re
-from datetime import datetime
+HOST = "https://my.eastsuffolk.gov.uk"
+FORM_PAGE = f"{HOST}/service/Bin_collection_dates_finder"
+TOKEN_LOOKUP = "59e73f8bd860c"
+COLLECTIONS_LOOKUP = "68f900a32e7a4"
 
 
 def clean_bin_type(raw: str) -> str:
@@ -28,110 +27,88 @@ def clean_bin_type(raw: str) -> str:
     return " ".join(bin_type.split()).title()
 
 
-# import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
-    """
-    Concrete classes have to implement all abstract operations of the base
-    class. They can also override some operations with a default
-    implementation.
-    """
-
     def parse_data(self, page: str, **kwargs) -> dict:
-        driver = None
-        try:
-            user_uprn = kwargs.get("uprn")
-            user_postcode = kwargs.get("postcode")
-            web_driver = kwargs.get("web_driver")
-            headless = kwargs.get("headless")
-            check_uprn(user_uprn)
-            check_postcode(user_postcode)
+        user_uprn = kwargs.get("uprn")
+        check_uprn(user_uprn)
 
-            # Create Selenium webdriver
-            user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
-            driver = create_webdriver(web_driver, headless, user_agent, __name__)
-            driver.get(
-                "https://my.eastsuffolk.gov.uk/service/Bin_collection_dates_finder"
+        session = AchieveFormsSession()
+        response = session.get(
+            f"{HOST}/authapi/isauthenticated",
+            params={
+                "uri": FORM_PAGE,
+                "hostname": "my.eastsuffolk.gov.uk",
+                "withCredentials": "true",
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+        sid = response.json()["auth-session"]
+
+        def lookup(lookup_id, details):
+            response = session.post(
+                f"{HOST}/apibroker/runLookup",
+                params={
+                    "id": lookup_id,
+                    "repeat_against": "",
+                    "noRetry": "false",
+                    "getOnlyTokens": "undefined",
+                    "log_id": "",
+                    "app_name": "AF-Renderer::Self",
+                    "_": str(int(time.time() * 1000)),
+                    "sid": sid,
+                },
+                json={
+                    "formValues": {
+                        "Details": {k: {"value": v} for k, v in details.items()}
+                    }
+                },
+                headers={"X-Requested-With": "XMLHttpRequest"},
+                timeout=30,
             )
+            response.raise_for_status()
+            result = response.json()
+            transformed = (result.get("integration") or {}).get("transformed") or {}
+            if result.get("status") != "done" or transformed.get("error"):
+                raise ValueError(f"East Suffolk lookup {lookup_id} failed")
+            return list((transformed.get("rows_data") or {}).values())
 
-            # Wait for iframe to load and switch to it
-            WebDriverWait(driver, 30).until(
-                EC.frame_to_be_available_and_switch_to_it((By.ID, "fillform-frame-1"))
+        rows = lookup(TOKEN_LOOKUP, {"bartecMode": "Live"})
+        if not rows or not rows[0].get("AuthenticateResponse"):
+            raise ValueError("East Suffolk gave no token for the collection dates")
+
+        # The form asks for the next four weeks
+        start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=28)
+        rows = lookup(
+            COLLECTIONS_LOOKUP,
+            {
+                "bartecMode": "Live",
+                "AuthenticateResponse": rows[0]["AuthenticateResponse"],
+                "finalUPRN": str(user_uprn),
+                "date_from": start.strftime("%Y-%m-%d"),
+                "date_from_formatted": start.isoformat(),
+                "minimum_date": start.isoformat(),
+                "date_to": end.strftime("%Y-%m-%d"),
+                "date_to_formatted": end.isoformat(),
+                "maximum_date": end.isoformat(),
+            },
+        )
+
+        data = {"bins": []}
+        for row in rows:
+            data["bins"].append(
+                {
+                    "type": clean_bin_type(row["CollectionTypeDescriptive"]),
+                    "collectionDate": datetime.strptime(
+                        row["CollectionDateFormatted"], "%d/%m/%Y"
+                    ).strftime(date_format),
+                }
             )
+        if not data["bins"]:
+            raise ValueError("East Suffolk listed no bin collections for this address")
 
-            # Wait for postcode entry box
-            postcode = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located((By.ID, "alt_postcode_search"))
-            )
-            # Enter postcode
-            postcode.send_keys(user_postcode.replace(" ", ""))
-
-            # Wait for address selection dropdown to appear
-            address = Select(
-                WebDriverWait(driver, 10).until(
-                    EC.visibility_of_element_located((By.ID, "alt_choose_address"))
-                )
-            )
-
-            # Wait for spinner to disappear (signifies options are loaded for select)
-            WebDriverWait(driver, 10).until(
-                EC.invisibility_of_element_located((By.CLASS_NAME, "spinner-outer"))
-            )
-
-            # Sometimes the options aren't fully there despite the spinner being gone, wait another 2 seconds.
-            sleep(2)
-
-            # Select address by UPRN
-            address.select_by_value(user_uprn)
-
-            # Wait for spinner to disappear (signifies data is loaded)
-            WebDriverWait(driver, 10).until(
-                EC.invisibility_of_element_located((By.CLASS_NAME, "spinner-outer"))
-            )
-
-            sleep(2)
-
-            # Find data table
-            data_table = WebDriverWait(driver, 10).until(
-                EC.presence_of_element_located(
-                    (By.CSS_SELECTOR, "div.repeatable-table-wrapper")
-                )
-            )
-
-            # Make a BS4 object
-            soup = BeautifulSoup(
-                data_table.get_attribute("innerHTML"), features="html.parser"
-            )
-
-            data = {"bins": []}
-
-            table = soup.find("table", {"class": "repeatable-table"})
-            rows = table.find("tbody").find_all("tr")
-
-            for row in rows:
-                cols = row.find_all("td")
-                if len(cols) >= 3:
-                    collection_date = cols[1].text.strip()
-                    bin_type = cols[2].text.strip()
-
-                    bin_type = clean_bin_type(bin_type)
-
-                    collection_date = datetime.strptime(
-                        collection_date, "%d/%m/%Y"
-                    ).strftime(date_format)
-
-                    dict_data = {"type": bin_type, "collectionDate": collection_date}
-                    data["bins"].append(dict_data)
-
-            data["bins"].sort(
-                key=lambda x: datetime.strptime(x.get("collectionDate"), date_format)
-            )
-        except Exception as e:
-            # Here you can log the exception if needed
-            print(f"An error occurred: {e}")
-            # Optionally, re-raise the exception if you want it to propagate
-            raise
-        finally:
-            # This block ensures that the driver is closed regardless of an exception
-            if driver:
-                driver.quit()
+        data["bins"].sort(
+            key=lambda x: datetime.strptime(x["collectionDate"], date_format)
+        )
         return data

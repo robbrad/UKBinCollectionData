@@ -894,7 +894,6 @@
         "skip_get_url": true,
         "uprn": "10093544720",
         "url": "https://my.eastsuffolk.gov.uk/service/Bin_collection_dates_finder",
-        "web_driver": "http://selenium:4444",
         "wiki_name": "East Suffolk",
         "wiki_note": "To get the UPRN, you can use [FindMyAddress](https://www.findmyaddress.co.uk/search). This parser requires a Selenium webdriver."
     },
