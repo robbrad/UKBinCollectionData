@@ -1,12 +1,11 @@
-import time
+from datetime import datetime
 
 import requests
 
-from uk_bin_collection.uk_bin_collection.common import *
+from uk_bin_collection.uk_bin_collection.common import check_uprn, date_format
 from uk_bin_collection.uk_bin_collection.get_bin_data import AbstractGetBinDataClass
 
 
-# import the wonderful Beautiful Soup and the URL grabber
 class CouncilClass(AbstractGetBinDataClass):
     """
     Concrete classes have to implement all abstract operations of the
@@ -15,44 +14,40 @@ class CouncilClass(AbstractGetBinDataClass):
     """
 
     def parse_data(self, page: str, **kwargs) -> dict:
-
         """
-        Fetch bin collection data for a property and return normalized bin types with formatted dates.
-        
+        Fetch bin collection data for a property.
+
         Parameters:
-            uprn (str): Unique Property Reference Number used to query the council's bin collections endpoint (passed via kwargs).
-        
+            uprn (str): Unique Property Reference Number (passed via kwargs).
+
         Returns:
-            dict: A dictionary with a "bins" key mapping to a list of collection records. Each record is a dict with:
-                - "type" (str): Bin type.
-                - "collectionDate" (str): Collection date formatted as "DD/MM/YYYY".
+            dict: A "bins" list of records with "type" and "collectionDate" (DD/MM/YYYY).
         """
-        user_uprn = kwargs.get("uprn")
+        user_uprn = str(kwargs.get("uprn") or "").strip()
         check_uprn(user_uprn)
+
+        # The council's own page uses this one. The older /ajax/bins?u= takes twice as
+        # long and leaves out some of the upcoming collections
+        response = requests.get(
+            f"https://www.harrow.gov.uk/ajax/bins/summary/{user_uprn}",
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 6.1; Win64; x64)"},
+            timeout=30,
+        )
+        response.raise_for_status()
+
         bindata = {"bins": []}
-
-        # Construct the URI
-        URI = f"https://www.harrow.gov.uk/ajax/bins?u={user_uprn}&r=12345"
-
-        # Make the GET request
-        headers = {"User-Agent": "Mozilla/5.0 (Windows NT 6.1; Win64; x64)"}
-        response = requests.get(URI, headers=headers, timeout=30)
-
-        # Parse the JSON response
-        bin_collection = response.json()
-
-        # Loop through all collections and extract bin type and collection date
-        for collection in bin_collection["results"]["collections"]["all"]:
-
-            CollectTime = (collection["eventTime"]).split("T")[0]
-            print(CollectTime)
-
-            dict_data = {
+        for collection in response.json()["results"]["collections"]["all"]:
+            collection_date = datetime.strptime(
+                collection["eventTime"].split("T")[0], "%Y-%m-%d"
+            )
+            entry = {
                 "type": collection["binType"],
-                "collectionDate": datetime.strptime(CollectTime, "%Y-%m-%d").strftime(
-                    "%d/%m/%Y"
-                ),
+                "collectionDate": collection_date.strftime(date_format),
             }
-            bindata["bins"].append(dict_data)
+            # A property with two bins of a kind has each collection twice
+            if entry not in bindata["bins"]:
+                bindata["bins"].append(entry)
 
+        if not bindata["bins"]:
+            raise ValueError(f"No collections found for UPRN {user_uprn}")
         return bindata
