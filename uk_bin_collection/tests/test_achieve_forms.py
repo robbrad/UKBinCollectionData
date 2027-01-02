@@ -65,7 +65,6 @@ def test_closed_forms_say_so(notice):
     "council",
     [
         "CheshireWestAndChesterCouncil",
-        "EastCambridgeshireCouncil",
         "IsleOfAngleseyCouncil",
         "PlymouthCouncil",
         "TorridgeDistrictCouncil",
@@ -82,3 +81,39 @@ def test_councils_whose_session_call_has_no_form_page_name_it(council):
         module.CouncilClass().parse_data("", uprn="100090000000")
 
     assert "form_uri=sandbox-publish://AF-Process-" in session.call_args.args[0]
+
+
+def test_east_cambridgeshire_lookups_carry_the_token_of_the_service_page():
+    """Its session call names the form page, so the session finds the token itself."""
+    module = importlib.import_module(
+        "uk_bin_collection.uk_bin_collection.councils.EastCambridgeshireCouncil"
+    )
+    rows = {
+        module.LOOKUP_AUTH: {"0": {"AuthenticateResponse": "auth"}},
+        module.LOOKUP_COMMUNAL: {"0": {"HasCommunal": "false"}},
+        module.LOOKUP_COLLECTIONS: {
+            "0": {"name": "GREY BIN", "ScheduledStart": "12/06/2026"}
+        },
+    }
+    calls = []
+
+    def fake(self, method, url, **kwargs):
+        params = kwargs.get("params") or {}
+        calls.append((url, params))
+        response = MagicMock(text=FORM if url == module.SERVICE_URL else "")
+        response.json.return_value = {
+            "auth-session": "s",
+            "lookupContextToken": "token",
+            "status": "done",
+            "integration": {"transformed": {"rows_data": rows.get(params.get("id"))}},
+        }
+        return response
+
+    with patch.object(requests.Session, "request", fake):
+        result = module.CouncilClass().parse_data("", uprn="100090000000")
+
+    assert result == {"bins": [{"type": "Grey Bin", "collectionDate": "12/06/2026"}]}
+    lookups = [params for url, params in calls if url.endswith("/runLookup")]
+    assert {params["id"] for params in lookups} == set(rows)
+    assert {params.get("lookupContextToken") for params in lookups} == {"token"}
+    assert [url for url, _ in calls].count(module.SERVICE_URL) == 1
