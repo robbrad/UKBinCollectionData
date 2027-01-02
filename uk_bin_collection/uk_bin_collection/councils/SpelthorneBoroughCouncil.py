@@ -19,7 +19,7 @@ class CouncilClass(AbstractGetBinDataClass):
 
         user_postcode = kwargs.get("postcode")
         check_postcode(user_postcode)
-        user_paon = kwargs.get("paon")
+        user_paon = kwargs.get("paon") or kwargs.get("house_number")
         check_paon(user_paon)
         bindata = {"bins": []}
 
@@ -35,7 +35,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "Referer": "https://spelthorne-self.achieveservice.com/fillform/?iframe_id=fillform-frame-1&db_id=",
         }
         s = AchieveFormsSession()
-        r = s.get(SESSION_URL)
+        r = s.get(SESSION_URL, timeout=30)
         r.raise_for_status()
         session_data = r.json()
         sid = session_data["auth-session"]
@@ -58,20 +58,20 @@ class CouncilClass(AbstractGetBinDataClass):
             "sid": sid,
         }
 
-        r = s.post(API_URL, json=data, headers=headers, params=params)
+        r = s.post(
+            API_URL, json=data, headers=headers, params=params, timeout=30
+        )
         r.raise_for_status()
 
         data = r.json()
 
         rows_data = data["integration"]["transformed"]["rows_data"]
 
-        for key, value in rows_data.items():
-
-            address = value.get("display")
-
-            if address.startswith(user_paon):
-                user_uprn = value.get("value")
-                break
+        # An empty result comes back as a list
+        addresses = list(rows_data.values()) if isinstance(rows_data, dict) else []
+        user_uprn = select_unique_address(
+            addresses, user_paon, lambda address: address["display"]
+        )["value"]
 
         params = {
             "id": "5f97e6e09fedd",
@@ -85,7 +85,7 @@ class CouncilClass(AbstractGetBinDataClass):
             "sid": sid,
         }
 
-        r = s.post(API_URL, headers=headers, params=params)
+        r = s.post(API_URL, headers=headers, params=params, timeout=30)
         r.raise_for_status()
 
         data = r.json()
@@ -124,38 +124,44 @@ class CouncilClass(AbstractGetBinDataClass):
             "sid": sid,
         }
 
-        r = s.post(API_URL, json=data, headers=headers, params=params)
+        r = s.post(
+            API_URL, json=data, headers=headers, params=params, timeout=30
+        )
         r.raise_for_status()
 
         data = r.json()
 
-        rows_data = data["integration"]["transformed"]["rows_data"]["0"]
+        rows_data = data["integration"]["transformed"]["rows_data"]
 
         if not isinstance(rows_data, dict):
             raise ValueError("Invalid data returned from API")
+        rows_data = rows_data["0"]
 
-        use_new = any(k.endswith("New") and v for k, v in rows_data.items())
-        next_date_key = "NextDateNew" if use_new else "NextDateOld"
+        bin_types = {
+            "Ref": ["Rubbish Bin", "Food Waste Bin"],
+            "Rec": ["Recycling Bin", "Food Waste Bin"],
+            "Gw": ["Garden Waste"],
+        }
+        today = datetime.now().date()
+        collections = set()
 
-        for key, value in rows_data.items():
-            if not (key.endswith("NextCollection") or key.endswith(next_date_key)):
-                continue
+        for prefix, names in bin_types.items():
+            # The "previous" collection can still be ahead: when a holiday moves a round
+            # to a later day, the council counts it as previous from its usual day on.
+            for field in ("PrevCollection", "NextCollection"):
+                value = rows_data.get(prefix + field)
+                if not value:
+                    continue
+                date = datetime.strptime(value, "%Y-%m-%d").date()
+                if date >= today:
+                    collections.update((date, name) for name in names)
 
-            bin_type = key.split("NextCollection")[0]
-            if bin_type == "Gw":
-                bin_type = ["Garden Waste"]
-            if bin_type == "Rec":
-                bin_type = ["Recycling Bin", "Food Waste Bin"]
-            if bin_type == "Ref":
-                bin_type = ["Rubbish Bin", "Food Waste Bin"]
+        if not collections:
+            raise ValueError("No upcoming collections found for this address.")
 
-            try:
-                date = datetime.strptime(value, "%Y-%m-%d").strftime("%d/%m/%Y")
-            except ValueError:
-                continue
-
-            for bin in bin_type:
-                dict_data = {"type": bin, "collectionDate": date}
-                bindata["bins"].append(dict_data)
+        for date, name in sorted(collections):
+            bindata["bins"].append(
+                {"type": name, "collectionDate": date.strftime(date_format)}
+            )
 
         return bindata
