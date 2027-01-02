@@ -48,7 +48,11 @@ def test_collections_are_read_and_the_call_has_a_timeout():
     )
     session = Mock()
     session.get.return_value = Mock(content=html.encode())
-    with patch.object(module, "flintshire_session", return_value=session):
+    # Outside the season the council takes its page of Christmas changes down
+    no_changes = Mock(status_code=404)
+    with patch.object(
+        module, "flintshire_session", return_value=session
+    ), patch.object(module.requests, "get", return_value=no_changes) as christmas:
         result = module.CouncilClass().parse_data("", uprn="100100213710")
 
     assert result["bins"] == [
@@ -57,3 +61,4 @@ def test_collections_are_read_and_the_call_has_a_timeout():
         {"type": "Food Waste", "collectionDate": "05/01/2027"},
     ]
     assert session.get.call_args.kwargs["timeout"] == 30
+    christmas.assert_called_once_with(module.CHRISTMAS_URL, timeout=30)
